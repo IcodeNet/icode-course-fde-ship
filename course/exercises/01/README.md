@@ -21,7 +21,7 @@ Module 6   cost alerts and handover: an estimate, budgets and alerts as code, a 
 Module 7   capstone (advanced): the acme-law client intake assistant
 ```
 
-Module 0 is written. Modules 1 to 7 are coming soon, and the course plan, `docs/course-plan.md` in [the course's repository](https://github.com/IcodeNet/icode-course-fde-ship), describes them. Each module starts with what the module before it leaves unsolved.
+Module 0 is written. Modules 1 to 7 are coming soon, and [the course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md) describes them. Each module starts with what the module before it leaves unsolved.
 
 **New to Icode Workshop?** Watch how it works before you go on: the [short video](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-90s.mp4) (1 minute 24 seconds) or the [full tour](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-3min.mp4) (3 minutes 20 seconds). Both show how to read a lesson, run the tests, reset your code and compare it with the solution. They are filmed in another iCode course, so the lessons look different and the buttons are the same. The voice is AI-generated, and [captions](https://github.com/IcodeNet/Icode-workshop/tree/main/docs/video) are available.
 
