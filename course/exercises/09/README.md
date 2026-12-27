@@ -60,7 +60,7 @@ explanation: >-
 
 - [Dockerfile reference](https://docs.docker.com/reference/dockerfile/) and [Docker's build best practices](https://docs.docker.com/build/building/best-practices/)
 - [Build secrets in Docker](https://docs.docker.com/build/building/secrets/), the safe way to give a build a secret
-- [uvicorn's settings](https://www.uvicorn.org/settings/), including `--host` and its default
+- [uvicorn's settings](https://uvicorn.dev/settings/), including `--host` and its default
 - [FastAPI in containers](https://fastapi.tiangolo.com/deployment/docker/), FastAPI's own guide to a Docker image
 - [Removing sensitive data from a repository](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository), GitHub's guide
 - [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
