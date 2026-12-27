@@ -24,7 +24,7 @@ When a course needs a program that `npm run setup` does not install, such as Oll
 ## The learning path
 Suggested order: [Homer AI](https://github.com/IcodeNet/homer-ai) → [Prompt engineering with local models](https://github.com/IcodeNet/icode-course-prompt-engineering) → [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) → [AI Agents and Evals](https://github.com/IcodeNet/icode-course-agents-evals) → [Azure AI Search for Apps and Agents](https://github.com/IcodeNet/senior-ai-engineer-labs).
 
-Say which course comes before yours and which comes after. If you are not sure, ask. Never call a course, module or project "planned". Link another course by its repository. Call this course's unwritten modules "coming soon".
+Say which course comes before yours and which comes after. If you are not sure, ask. Never call a course, module or project "planned". Link another course by its repository. Call this course's unwritten modules "coming soon". A Status cell says "Coming soon". Prose may say "coming" or "coming soon", with a link to the course plan by its full GitHub URL (https://github.com/IcodeNet/<this repository>/blob/main/docs/course-plan.md), because the workshop shows lessons outside the repository and relative links break there. Never write "planned".
 
 ## Plan a course from these examples
 Before you write any lesson, write the plan of the course in the shape below and check it against the examples. Each one turns a request into a structure that fits the path to becoming an AI engineer.
