@@ -1,0 +1,34 @@
+# Invented: the pilot's pipeline once someone added the eval gate to it. The gate runs, and nothing waits for it.
+name: pipeline-pilot
+on: [push]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: python -m pytest -q
+  build:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo build
+  eval-gate:
+    needs: test
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    steps:
+      - run: python gate_exit.py report.json
+  deploy-staging:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: staging
+    steps:
+      - run: ./scripts/deploy.sh staging "${{ needs.build.outputs.digest }}"
+  deploy-production:
+    needs: [deploy-staging, eval-gate]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - run: ./scripts/deploy.sh production "${{ needs.build.outputs.digest }}"

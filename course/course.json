@@ -94,6 +94,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-02-cicd",
+      "title": "Module 2 · CI/CD with GitHub Actions",
+      "exercises": [
+        {
+          "id": "workflow",
+          "title": "A workflow that tests and builds",
+          "steps": [
+            "20"
+          ]
+        },
+        {
+          "id": "oidc",
+          "title": "Signing in to the cloud with OIDC",
+          "steps": [
+            "22"
+          ]
+        },
+        {
+          "id": "promotion",
+          "title": "Environments, approvals and promotion",
+          "steps": [
+            "24"
+          ]
+        },
+        {
+          "id": "rollback",
+          "title": "Rolling back",
+          "steps": [
+            "26"
+          ]
+        },
+        {
+          "id": "eval-gate",
+          "title": "The eval gate as a job",
+          "steps": [
+            "28"
+          ]
+        },
+        {
+          "id": "module-02-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "29"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,62 @@
+# Invented: the firm's deploy workflow for acme-law/intake (step 2.3), read as data. Step 2.1's test and scan jobs
+# run before build in the firm's full pipeline (step 2.5 puts them together); this file keeps the jobs promotion is
+# about. 000000000000 is the account id LocalStack plays, and eu-west-2 is AWS's London region.
+name: deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      # The digest of the pushed image: the only name the deploy jobs use for it.
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::000000000000:role/acme-law-intake-push
+          aws-region: eu-west-2
+      - uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: image
+        with:
+          push: true
+          tags: 000000000000.dkr.ecr.eu-west-2.amazonaws.com/acme-law/intake:${{ github.sha }}
+  deploy-staging:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::000000000000:role/acme-law-intake-deploy-staging
+          aws-region: eu-west-2
+      # The firm's deploy script points the service at the image by digest, then records the deploy.
+      - run: ./scripts/deploy.sh staging "${{ needs.build.outputs.digest }}"
+  deploy-production:
+    needs: [build, deploy-staging]
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      url: https://intake.acme-law.example
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::000000000000:role/acme-law-intake-deploy-production
+          aws-region: eu-west-2
+      - run: ./scripts/deploy.sh production "${{ needs.build.outputs.digest }}"

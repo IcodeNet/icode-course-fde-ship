@@ -1,0 +1,10 @@
+{
+  "_about": "Invented: course 5's eval gate report (report.json) for one commit of acme-law/intake, judged on recorded outputs. Every number, case and commit is made up.",
+  "result": "block",
+  "reasons": [
+    "key dates: 91.2% against a bar of 97%, 9 cases worse than the baseline",
+    "conflict names: 1 party name changed"
+  ],
+  "set_version": "intake-golden-2027.01",
+  "commit": "5e6f7a8b9c0d0000000000000000000000000000"
+}

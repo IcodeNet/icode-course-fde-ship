@@ -1,0 +1,118 @@
+"""Step 2.5: the eval gate as a job. Course 5's regression gate runs before the deploy jobs, and a deploy cannot start
+when the gate fails.
+
+Everything here reads files beside this one: the pipeline and two recorded gate reports. No GitHub, no model and no
+network. Run it with `python main.py`.
+"""
+
+import json
+import re
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml  # type: ignore[import-untyped]
+
+HERE = Path(__file__).parent
+
+# The job that runs course 5's gate. The firm names it eval-gate in every pipeline.
+GATE = "eval-gate"
+# GitHub's status check functions other than success(). An `if:` that holds one replaces the default success(), so
+# its job can run after a job it needs has failed.
+STATUS_CHECK = re.compile(r"!?\s*\b(?:always|failure|cancelled)\s*\(\s*\)")
+
+Result = Literal["success", "failure", "skipped"]
+
+
+def load(name: str) -> Any:
+    """A file beside this one: JSON, or YAML for a workflow, with `on:` put back under "on" (step 2.1)."""
+    text = (HERE / name).read_text(encoding="utf-8")
+    if not name.endswith((".yml", ".yaml")):
+        return json.loads(text)
+    workflow: dict[Any, Any] = yaml.safe_load(text)
+    if True in workflow:
+        workflow["on"] = workflow.pop(True)
+    return workflow
+
+
+def needs(job: dict[str, Any]) -> list[str]:
+    """The jobs a job waits for directly."""
+    value = job.get("needs") or []
+    return [value] if isinstance(value, str) else [str(item) for item in value]
+
+
+def upstream(workflow: dict[str, Any], job: str) -> set[str]:
+    """Every job that `job` waits for, directly or through others (step 2.1's solution)."""
+    jobs: dict[str, Any] = workflow.get("jobs") or {}
+    found: set[str] = set()
+    waiting = list(needs(jobs.get(job) or {}))
+    while waiting:
+        name = waiting.pop()
+        if name in found or name == job:
+            continue
+        found.add(name)
+        waiting.extend(needs(jobs.get(name) or {}))
+    return found
+
+
+def deploy_jobs(workflow: dict[str, Any]) -> list[str]:
+    """The jobs that deploy: every job with an `environment`, in the file's order."""
+    return [name for name, job in (workflow.get("jobs") or {}).items() if job.get("environment") is not None]
+
+
+def gate_problems(workflow: dict[str, Any]) -> list[str]:
+    """What lets a deploy go ahead when the gate fails. Empty means none.
+
+    In this order:
+    1. No GATE job: "The workflow has no eval-gate job." and nothing else is checked.
+    2. GATE with `continue-on-error` true: "eval-gate has continue-on-error, so a failed gate does not fail the run."
+    3. For each deploy job (deploy_jobs), each that applies:
+       - GATE is not upstream of it: "<job> does not wait for eval-gate."
+       - its `if:` holds a status check other than success() (STATUS_CHECK; the first one found is named as
+         written, without its spaces, such as always() or !cancelled()): "<job> runs with <check> in its if, so it
+         can run when eval-gate fails."
+    """
+    raise NotImplementedError("Not implemented: gate_problems")
+
+
+def simulate(workflow: dict[str, Any], failing: set[str]) -> dict[str, Result]:
+    """How each job of a run ends when the jobs in `failing` fail if they run: GitHub's rules for jobs that need
+    others, for the `if:` forms this course uses. Jobs in the file's order; a job is decided after every job it needs.
+
+    A job runs, or is skipped, by its `if:`:
+    - holding always() or !cancelled(): it runs whatever happened before it;
+    - holding failure(): it runs only when a job upstream of it failed;
+    - holding cancelled() alone: it is skipped (this model has no cancelled runs);
+    - anything else, or no `if:`, means success(): it runs only when every job upstream of it succeeded. The rest of
+      such an expression is not evaluated: this model reads it as true.
+    A job that runs ends "failure" when it is in `failing` and "success" otherwise; one that does not run, "skipped".
+    A job that needs a job the workflow does not have is skipped. `continue-on-error` is not modelled: gate_problems
+    refuses it on the gate.
+    """
+    raise NotImplementedError("Not implemented: simulate")
+
+
+def deploy_refusal(report: dict[str, Any] | None, commit: str) -> str | None:
+    """Why the pipeline may not deploy `commit` on this gate report, or None when it may.
+
+    `report` is course 5's report.json: "result" (pass, block or inconclusive), "reasons", "set_version" and the
+    "commit" the gate judged; None when the gate wrote no report. In this order:
+    - no report: "There is no eval report, so the eval did not run; nothing deploys."
+    - a report for another commit: "The eval report is for commit <its commit>, not <commit>; run the gate on this
+      commit."
+    - any result but "pass": "The eval gate says <result>: <reasons, joined with "; ">." An inconclusive result
+      that a gate-policy owner accepted lets a pull request merge in course 5; it never deploys to production.
+    """
+    raise NotImplementedError("Not implemented: deploy_refusal")
+
+
+if __name__ == "__main__":
+    for file in ("pipeline-pilot.yml", "pipeline.yml"):
+        workflow = load(file)
+        print(f"{file}:")
+        for line in gate_problems(workflow) or ["No problems found."]:
+            print(" ", line)
+        ended = simulate(workflow, {GATE})
+        print("  When eval-gate fails:", ", ".join(f"{name} {result}" for name, result in ended.items()))
+    for file in ("report-pass.json", "report-block.json"):
+        report = load(file)
+        print(f"{file}:", deploy_refusal(report, report["commit"]) or "deploy")

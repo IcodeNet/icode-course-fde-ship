@@ -1,0 +1,38 @@
+# Invented: the firm's rollback workflow for acme-law/intake (step 2.4). A person starts it with the environment and
+# the digest that rollback_command names; it runs the same deploy script as every release, as the same environment,
+# so production's required reviewer approves a rollback too. 000000000000 is the account id LocalStack plays, and
+# eu-west-2 is AWS's London region.
+name: rollback
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to roll back
+        required: true
+        type: choice
+        options: [staging, production]
+      digest:
+        description: The image to go back to, by digest, from the deploy record
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  rollback:
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::000000000000:role/acme-law-intake-deploy-${{ inputs.environment }}
+          aws-region: eu-west-2
+      # A person typed these inputs, so they reach the shell as environment variables, never pasted into the
+      # command; the script refuses anything that is not sha256: and 64 hexadecimal characters.
+      - env:
+          TARGET: ${{ inputs.environment }}
+          DIGEST: ${{ inputs.digest }}
+        run: ./scripts/deploy.sh "$TARGET" "$DIGEST"

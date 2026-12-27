@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The eval gate as a job",
+  "description": "Course 5's regression gate as a job in the deploy pipeline: every deploy waits for it, no status check function in a deploy's if lets a deploy run after it fails, a run played offline by GitHub's rules for needs, and only a pass for the commit being deployed lets it deploy.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement gate_problems, simulate and deploy_refusal in main.py, then run the tests."
+}

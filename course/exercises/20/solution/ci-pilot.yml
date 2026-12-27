@@ -1,0 +1,27 @@
+# Invented: the pilot's workflow, as the pilot team left it in acme-law/intake. Every name in it is made up.
+name: pilot
+on: [push, pull_request_target]
+permissions: write-all
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v5
+      - run: pip install -r requirements.txt && pytest
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/build-push-action@master
+  scan:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      id-token: write
+    steps:
+      - uses: aquasecurity/trivy-action@0.28.0

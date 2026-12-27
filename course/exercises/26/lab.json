@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Rolling back",
+  "description": "From the deploy record: what each environment runs now, the last image that succeeded there before it, and the command that rolls back through the same pipeline with that older digest; never onto a release that failed its checks.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement running, last_good and rollback_command in main.py, then run the tests."
+}

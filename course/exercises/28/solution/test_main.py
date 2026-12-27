@@ -1,0 +1,204 @@
+"""Tests for step 2.5. Pipelines and recorded gate reports read as data: no GitHub, no model and no network."""
+
+from main import deploy_refusal, gate_problems, load, simulate
+
+COMMIT = "4d5e6f7a8b9c" + "0" * 28
+
+
+def job(needs=None, **settings):
+    found = {"runs-on": "ubuntu-24.04", "steps": [{"run": "x"}], **settings}
+    if needs is not None:
+        found["needs"] = needs
+    return found
+
+
+def pipeline(**jobs):
+    return {"on": "push", "jobs": {"test": job(), "eval-gate": job("test"), **jobs}}
+
+
+def report(result="pass", commit=COMMIT, reasons=("within every bar",)):
+    return {"result": result, "reasons": list(reasons), "set_version": "intake-golden-2027.01", "commit": commit}
+
+
+# gate_problems: nothing deploys past a failed gate.
+
+
+def test_the_firms_pipeline_has_no_problems():
+    assert gate_problems(load("pipeline.yml")) == []
+
+
+def test_the_pilots_gate_runs_and_nothing_waits_for_it():
+    assert gate_problems(load("pipeline-pilot.yml")) == [
+        "eval-gate has continue-on-error, so a failed gate does not fail the run.",
+        "deploy-staging does not wait for eval-gate.",
+        "deploy-production runs with !cancelled() in its if, so it can run when eval-gate fails.",
+    ]
+
+
+def test_a_pipeline_with_no_gate_says_only_that():
+    assert gate_problems({"jobs": {"deploy": job(environment="production")}}) == ["The workflow has no eval-gate job."]
+    assert gate_problems({}) == ["The workflow has no eval-gate job."]
+
+
+def test_continue_on_error_false_on_the_gate_is_fine():
+    workflow = pipeline(**{"eval-gate": job("test", **{"continue-on-error": False})})
+    assert gate_problems(workflow) == []
+
+
+def test_every_deploy_job_must_wait_for_the_gate_directly_or_not():
+    workflow = pipeline(
+        stage=job("eval-gate", environment="staging"),
+        live=job("stage", environment={"name": "production"}),
+        preview=job("test", environment="preview"),
+        report=job("test"),
+    )
+    assert gate_problems(workflow) == ["preview does not wait for eval-gate."]
+
+
+def test_a_status_check_in_a_deploy_jobs_if_is_named_as_written():
+    for condition, named in (
+        ("always()", "always()"),
+        ("${{ always() }}", "always()"),
+        ("${{ !cancelled() }}", "!cancelled()"),
+        ("${{ ! cancelled() }}", "!cancelled()"),
+        ("failure() || github.ref == 'refs/heads/main'", "failure()"),
+        ("${{ always( ) && github.ref == 'refs/heads/main' }}", "always()"),
+        ("cancelled()", "cancelled()"),
+    ):
+        workflow = pipeline(live=job("eval-gate", environment="production", **{"if": condition}))
+        assert gate_problems(workflow) == [f"live runs with {named} in its if, so it can run when eval-gate fails."], (
+            condition
+        )
+
+
+def test_other_conditions_on_a_deploy_job_are_fine():
+    for condition in ("github.ref == 'refs/heads/main'", "${{ success() }}", "${{ inputs.alwaysDeploy }}"):
+        workflow = pipeline(live=job("eval-gate", environment="production", **{"if": condition}))
+        assert gate_problems(workflow) == [], condition
+
+
+def test_a_job_that_deploys_nothing_may_run_always():
+    workflow = pipeline(live=job("eval-gate", environment="production"), notify=job("live", **{"if": "always()"}))
+    assert gate_problems(workflow) == []
+
+
+# simulate: GitHub's rules for jobs that need others.
+
+
+def test_a_failed_gate_skips_every_deploy_in_the_firms_pipeline():
+    ended = simulate(load("pipeline.yml"), {"eval-gate"})
+    assert ended == {
+        "test": "success",
+        "build": "success",
+        "scan": "success",
+        "eval-gate": "failure",
+        "deploy-staging": "skipped",
+        "deploy-production": "skipped",
+        "notify": "success",
+    }
+
+
+def test_in_the_pilots_pipeline_both_deploys_run_after_a_failed_gate():
+    ended = simulate(load("pipeline-pilot.yml"), {"eval-gate"})
+    assert ended["eval-gate"] == "failure"
+    assert ended["deploy-staging"] == "success" and ended["deploy-production"] == "success"
+
+
+def test_when_nothing_fails_everything_runs():
+    assert set(simulate(load("pipeline.yml"), set()).values()) == {"success"}
+
+
+def test_a_failure_or_a_skip_reaches_every_job_after_it():
+    workflow = pipeline(a=job("eval-gate"), b=job("a"), c=job("b"))
+    ended = simulate(workflow, {"test"})
+    assert ended == {"test": "failure", "eval-gate": "skipped", "a": "skipped", "b": "skipped", "c": "skipped"}
+
+
+def test_an_earlier_failure_skips_a_job_even_after_one_that_ran_always():
+    workflow = pipeline(middle=job("eval-gate", **{"if": "always()"}), live=job("middle", environment="production"))
+    ended = simulate(workflow, {"eval-gate"})
+    assert ended["middle"] == "success" and ended["live"] == "skipped"
+
+
+def test_always_and_not_cancelled_run_whatever_happened():
+    for condition in ("always()", "${{ !cancelled() }}"):
+        workflow = pipeline(live=job("eval-gate", **{"if": condition}))
+        assert simulate(workflow, {"test"})["live"] == "success", condition
+        assert simulate(workflow, {"test", "live"})["live"] == "failure", condition
+
+
+def test_failure_runs_only_after_a_failure_upstream():
+    workflow = pipeline(alert=job("eval-gate", **{"if": "${{ failure() }}"}))
+    assert simulate(workflow, set())["alert"] == "skipped"
+    assert simulate(workflow, {"eval-gate"})["alert"] == "success"
+    assert simulate(workflow, {"test"})["alert"] == "success"
+
+
+def test_failure_does_not_count_a_skip_as_a_failure():
+    workflow = pipeline(side=job("not-a-job"), alert=job("side", **{"if": "failure()"}))
+    ended = simulate(workflow, set())
+    assert ended["side"] == "skipped" and ended["alert"] == "skipped"
+
+
+def test_cancelled_alone_never_runs_here():
+    workflow = pipeline(cleanup=job("eval-gate", **{"if": "cancelled()"}))
+    assert simulate(workflow, {"eval-gate"})["cleanup"] == "skipped"
+    assert simulate(workflow, set())["cleanup"] == "skipped"
+
+
+def test_any_other_condition_is_read_as_success():
+    workflow = pipeline(live=job("eval-gate", **{"if": "github.ref == 'refs/heads/main'"}))
+    assert simulate(workflow, set())["live"] == "success"
+    assert simulate(workflow, {"eval-gate"})["live"] == "skipped"
+
+
+def test_jobs_come_back_in_the_files_order_whatever_they_need():
+    workflow = {"jobs": {"deploy": job("build"), "build": job("test"), "test": job()}}
+    ended = simulate(workflow, set())
+    assert list(ended) == ["deploy", "build", "test"] and set(ended.values()) == {"success"}
+
+
+def test_a_job_that_needs_a_missing_job_is_skipped():
+    ended = simulate({"jobs": {"build": job("tset"), "scan": job("build")}}, set())
+    assert ended == {"build": "skipped", "scan": "skipped"}
+
+
+def test_a_loop_of_needs_ends():
+    ended = simulate({"jobs": {"a": job("b"), "b": job("a")}}, set())
+    assert ended == {"a": "skipped", "b": "skipped"}
+
+
+# deploy_refusal: only a pass, for this commit, deploys.
+
+
+def test_a_pass_for_this_commit_deploys():
+    assert deploy_refusal(load("report-pass.json"), COMMIT) is None
+    assert deploy_refusal(report(), COMMIT) is None
+
+
+def test_a_block_names_its_reasons():
+    recorded = load("report-block.json")
+    assert deploy_refusal(recorded, recorded["commit"]) == (
+        "The eval gate says block: key dates: 91.2% against a bar of 97%, 9 cases worse than the baseline; "
+        "conflict names: 1 party name changed."
+    )
+
+
+def test_inconclusive_or_an_unknown_result_never_deploys():
+    assert deploy_refusal(report("inconclusive", reasons=["too few cases"]), COMMIT) == (
+        "The eval gate says inconclusive: too few cases."
+    )
+    assert deploy_refusal(report("PASS"), COMMIT) == "The eval gate says PASS: within every bar."
+    assert deploy_refusal({"commit": COMMIT}, COMMIT) == "The eval gate says None: ."
+
+
+def test_a_report_for_another_commit_is_refused_even_when_it_passed():
+    other = "5e6f7a8b9c0d" + "0" * 28
+    assert deploy_refusal(report(commit=other), COMMIT) == (
+        f"The eval report is for commit {other}, not {COMMIT}; run the gate on this commit."
+    )
+    assert deploy_refusal(report("block", commit=other), COMMIT).startswith("The eval report is for commit")
+
+
+def test_no_report_means_the_eval_did_not_run():
+    assert deploy_refusal(None, COMMIT) == "There is no eval report, so the eval did not run; nothing deploys."

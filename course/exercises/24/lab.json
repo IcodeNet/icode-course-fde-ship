@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Environments, approvals and promotion",
+  "description": "Staging, then production with a required reviewer, prevent self-review and protected branches only, read from GitHub's recorded REST answer; one image built once and promoted by digest, never rebuilt; and a deploy record that says which commit and which image went where.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement environment_problems, promotion_problems and promotion_refusal in main.py, then run the tests."
+}
