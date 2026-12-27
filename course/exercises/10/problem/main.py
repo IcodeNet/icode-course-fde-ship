@@ -3,7 +3,9 @@
 Everything here makes and reads text: no Docker, no network and no cloud account. Run it with `python main.py`.
 """
 
+import fnmatch
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -20,8 +22,10 @@ IGNORED = (".env", ".env.*", "!.env.example", ".git", ".github", ".venv", "__pyc
 class ImageSpec(BaseModel):
     """What the intake service's image is built from. Acme Law is an invented firm of solicitors."""
 
+    # A registry with a port (registry.example:5000/python:3.12-slim) is refused here, to keep the pattern short;
+    # step 0.1's is_pinned reads one correctly.
     base: str = Field(pattern=r"^[a-z0-9./-]+:[A-Za-z0-9._-]+$", description="the base image and its tag")
-    digest: str = Field(pattern=DIGEST.pattern, description="the base image's exact digest, sha256:...")
+    digest: str = Field(pattern=rf"^{DIGEST.pattern}$", description="the base image's exact digest, sha256:...")
     uid: int = Field(ge=1000, le=65534, description="the user the service runs as: never 0, root")
     port: int = Field(ge=1024, le=65535, description="the port uvicorn listens on inside the container")
     app: str = Field(pattern=r"^[a-z_][a-z0-9_.]*:[a-z_][a-z0-9_]*$", description="the ASGI app, module:object")
@@ -48,9 +52,10 @@ def render_dockerfile(spec: ImageSpec) -> str:
     """The Dockerfile for `spec`, exactly these lines, each ending in a newline.
 
     Two stages: `build` installs the packages from the lock file with their hashes checked into /app/packages; the
-    final stage copies only those packages and the code, so pip and its cache never reach the image. Both stages
-    start from the base pinned by its digest (`<base>@<digest>`). The user is created before the files it runs, and
-    the code is owned by root, so the service can read its code and not change it.
+    final stage copies only those packages and the code, so the lock file, pip's cache and anything else the build
+    needed stay behind. The base image ships its own pip, which the service never uses, so the final stage removes
+    it. Both stages start from the base pinned by its digest (`<base>@<digest>`). The user is created before the
+    files it runs, and the code is owned by root, so the service can read its code and not change it.
 
         FROM <base>@<digest> AS build
         WORKDIR /app
@@ -58,6 +63,7 @@ def render_dockerfile(spec: ImageSpec) -> str:
         RUN pip install --no-cache-dir --require-hashes --target /app/packages -r <lock>
         FROM <base>@<digest>
         RUN useradd --system --uid <uid> --no-create-home app
+        RUN python -m pip uninstall --yes pip
         WORKDIR /app
         COPY --from=build /app/packages /app/packages
         COPY intake/ intake/
@@ -71,7 +77,12 @@ def render_dockerfile(spec: ImageSpec) -> str:
 
 def render_dockerignore(extra: tuple[str, ...] = ()) -> str:
     """The .dockerignore: the lines of IGNORED in order, then each line of `extra` that is not already there, each
-    ending in a newline. `extra` never comes before IGNORED, so it cannot let `.env` back in by accident."""
+    ending in a newline.
+
+    An extra line can never let a .env file back in: a line that starts with `!` is left out when its pattern (after
+    a leading `/` or `**/`) starts with `.env`, or matches `.env` or `.env.production` by fnmatch's rules (as `*`
+    does). `!.env.example` is already in IGNORED.
+    """
     raise NotImplementedError("Not implemented: render_dockerignore")
 
 
@@ -81,7 +92,8 @@ def image_problems(inspect: list[dict[str, Any]], spec: ImageSpec, budget_mb: in
     In this order:
 
     1. "the image is <size> MB, over the budget of <budget_mb> MB." when `Size` (in bytes) is over the budget.
-       A megabyte here is 1,000,000 bytes, as Docker counts, and the size is rounded to the nearest whole MB.
+       A megabyte here is 1,000,000 bytes, as Docker counts, and the size is rounded up to the next whole MB, so an
+       image over the budget is never shown at the budget.
     2. "the image runs as root: Config.User is <user or 'not set'>." when `Config.User` is empty, missing, `root` or
        `0` (with or without a group, such as `0:0`).
     3. "the image runs as <user>, not <spec.uid>." when it is another user.

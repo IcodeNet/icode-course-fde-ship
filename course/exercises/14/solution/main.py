@@ -14,8 +14,13 @@ from fastapi.responses import JSONResponse
 # A readiness check: an async function that says whether one thing the service needs answers, such as its database.
 Check = Callable[[], Awaitable[bool]]
 
-# Requests to these paths are the platform asking about the service; they are never counted as work in flight.
-PROBES = frozenset({"/healthz", "/readyz"})
+# Requests to these paths are the platform asking about the service, or telling it to drain; they are never counted
+# as work in flight.
+UNCOUNTED = frozenset({"/healthz", "/readyz", "/drain"})
+
+# The addresses of this computer itself (IPv4's and IPv6's loopback). Only a caller inside the container, such as a
+# Kubernetes preStop hook, may start a drain.
+LOOPBACK = frozenset({"127.0.0.1", "::1"})
 
 
 @dataclass
@@ -35,16 +40,19 @@ class State:
 
 async def readiness(checks: Mapping[str, Check], timeout_s: float) -> dict[str, str]:
     """Run every check at the same time, each limited to `timeout_s` seconds, and say how each went, in the order of
-    `checks`: "ok" when it returns True, "failed" when it returns False or raises, "timed out" when it takes longer.
+    `checks`: "ok" when it returns True, "failed" when it returns something else or raises (a TimeoutError of its own
+    included), "timed out" when the limit ran out.
 
-    One check that hangs or raises never stops the others from being reported.
+    One check that hangs or raises never stops the others from being reported. A check that is cut off at its limit
+    is cancelled; if it then takes time to clean up, the answer waits for that too.
     """
 
     async def one(check: Check) -> str:
         try:
-            return "ok" if await asyncio.wait_for(check(), timeout_s) else "failed"
+            async with asyncio.timeout(timeout_s) as limit:
+                return "ok" if await check() is True else "failed"
         except TimeoutError:
-            return "timed out"
+            return "timed out" if limit.expired() else "failed"
         except Exception:
             return "failed"
 
@@ -52,26 +60,45 @@ async def readiness(checks: Mapping[str, Check], timeout_s: float) -> dict[str, 
     return {name: await task for name, task in running.items()}
 
 
-def make_app(checks: Mapping[str, Check], state: State, timeout_s: float = 1.0) -> FastAPI:
-    """The service's app, with its probes and its count of work in flight. Routes for real work are added to it.
+async def drain(state: State, deadline_s: float) -> int:
+    """Begin a clean stop: mark the service as draining, so readiness answers 503, then wait until no request is in
+    flight or `deadline_s` seconds pass, whichever comes first. Return how many requests were still in flight at the
+    end: 0 is a clean stop.
+
+    The service keeps serving while it drains: requests go on arriving for a few seconds after a stop begins, until
+    every load balancer has heard, and refusing them would turn a deployment into errors for clients. Start it before
+    uvicorn's own shutdown, which stops listening first: from a Kubernetes preStop hook that calls POST /drain, as
+    make_app provides.
+    """
+    state.draining = True
+    try:
+        await asyncio.wait_for(state.idle.wait(), deadline_s)
+    except TimeoutError:
+        pass
+    return state.in_flight
+
+
+def make_app(checks: Mapping[str, Check], state: State, timeout_s: float = 1.0, drain_s: float = 20.0) -> FastAPI:
+    """The service's app, with its probes, its drain and its count of work in flight. Routes for real work are added
+    to it.
 
     - GET /healthz: 200 {"status": "alive"}, always, even while draining: the process is alive, and a platform that
       restarts a draining container would drop the work it is finishing.
     - GET /readyz: while draining, 503 {"status": "draining"} without running the checks. Otherwise the readiness of
-      `checks` with `timeout_s`: 200 {"status": "ready", "checks": {...}} when every check is "ok", else
-      503 {"status": "not ready", "checks": {...}}.
-    - Every other request: while draining, 503 {"status": "draining"} at once, never counted. Otherwise it is
-      counted in `state.in_flight` while it runs, and `state.idle` is cleared while any request is in flight and set
-      when the last one ends, whether it succeeds or raises.
+      `checks` with `timeout_s`; if a drain began while they ran, 503 {"status": "draining"} after all. Else
+      200 {"status": "ready", "checks": {...}} when every check is "ok", or 503 {"status": "not ready", "checks": ...}.
+    - POST /drain: only from a LOOPBACK address (anyone else gets 403 {"status": "forbidden"}): drain(state, drain_s),
+      then 200 {"status": "drained", "in_flight": <what drain returned>}. It answers once the drain is over, so a
+      preStop hook that calls it waits for the drain.
+    - Every other request, draining or not, is served and counted in `state.in_flight` while it runs: `state.idle`
+      is cleared while any request is in flight and set when the last one ends, whether it succeeds or raises.
     """
     app = FastAPI()
 
     @app.middleware("http")
     async def count(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        if request.url.path in PROBES:
+        if request.url.path in UNCOUNTED:
             return await call_next(request)
-        if state.draining:
-            return JSONResponse({"status": "draining"}, status_code=503)
         state.in_flight += 1
         state.idle.clear()
         try:
@@ -90,26 +117,20 @@ def make_app(checks: Mapping[str, Check], state: State, timeout_s: float = 1.0) 
         if state.draining:
             return JSONResponse({"status": "draining"}, status_code=503)
         results = await readiness(checks, timeout_s)
+        if state.draining:
+            return JSONResponse({"status": "draining"}, status_code=503)
         ready = all(result == "ok" for result in results.values())
         body = {"status": "ready" if ready else "not ready", "checks": results}
         return JSONResponse(body, status_code=200 if ready else 503)
 
+    @app.post("/drain")
+    async def start_drain(request: Request) -> JSONResponse:
+        if request.client is None or request.client.host not in LOOPBACK:
+            return JSONResponse({"status": "forbidden"}, status_code=403)
+        left = await drain(state, drain_s)
+        return JSONResponse({"status": "drained", "in_flight": left})
+
     return app
-
-
-async def drain(state: State, deadline_s: float) -> int:
-    """Begin a clean stop: mark the service as draining, then wait until no request is in flight or `deadline_s`
-    seconds pass, whichever comes first. Return how many requests were still in flight at the end: 0 is a clean stop.
-
-    Call it when the stop begins, as the platform sends SIGTERM (the signal that asks a process to stop). Pick a
-    deadline shorter than the platform's grace period, after which it kills the container outright.
-    """
-    state.draining = True
-    try:
-        await asyncio.wait_for(state.idle.wait(), deadline_s)
-    except TimeoutError:
-        pass
-    return state.in_flight
 
 
 if __name__ == "__main__":
@@ -129,7 +150,8 @@ if __name__ == "__main__":
             for path in ("/healthz", "/readyz"):
                 reply = await client.get(path)
                 print(path, reply.status_code, reply.json())
-            print("stopping: requests still in flight =", await drain(state, 1.0))
+            reply = await client.post("/drain")  # as a preStop hook would, from inside the container
+            print("/drain", reply.status_code, reply.json())
             reply = await client.get("/readyz")
             print("/readyz", reply.status_code, reply.json())
 

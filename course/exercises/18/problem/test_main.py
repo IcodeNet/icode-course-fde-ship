@@ -73,7 +73,25 @@ def test_a_written_secret_is_named_in_both_forms():
 def test_references_names_alone_and_empty_values_write_nothing():
     environment = {"A_KEY": "${A_KEY}", "B_TOKEN": "${B_TOKEN:?set it}", "C_SECRET": None, "D_PASSWORD": ""}
     assert environment_problems("intake", environment) == []
-    assert environment_problems("intake", ["A_KEY", "B_TOKEN=${B_TOKEN:-test}", "C_SECRET="]) == []
+    assert (
+        environment_problems("intake", ["A_KEY", "B_TOKEN=${B_TOKEN?set it}", "C_SECRET=", "D_PASSWORD=$D_PASSWORD"])
+        == []
+    )
+
+
+def test_a_default_or_text_around_a_reference_is_written():
+    environment = {
+        "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD:-hunter2}",
+        "AWS_SECRET_KEY": "${AWS_SECRET_KEY-test}",
+        "SIGNING_KEY": "${SIGNING_KEY}suffix",
+        "API_TOKEN": "prefix-$API_TOKEN",
+    }
+    assert [line.split(" is ")[0] for line in environment_problems("db", environment)] == [
+        "db: POSTGRES_PASSWORD",
+        "db: AWS_SECRET_KEY",
+        "db: SIGNING_KEY",
+        "db: API_TOKEN",
+    ]
 
 
 def test_only_the_last_part_of_a_name_and_any_case_counts():
@@ -146,9 +164,7 @@ services:
     assert compose_problems(stack(text)) == [
         "intake waits for cache with service_started, not until it is ready: use condition: service_healthy.",
         "intake waits for queue with service_started, not until it is ready: use condition: service_healthy.",
-        "store has no healthcheck, so intake waits for it for ever.",
-        "intake waits for job with service_completed_successfully, not until it is ready: "
-        "use condition: service_healthy.",
+        "store has no healthcheck, so Compose cannot start intake.",
     ]
     assert compose_problems(stack("services:\n  a:\n    depends_on: {b: {restart: true}}\n  b: {build: .}\n")) == [
         "a waits for b with service_started, not until it is ready: use condition: service_healthy."
@@ -157,7 +173,23 @@ services:
 
 def test_a_dependency_that_is_not_in_the_file_has_no_healthcheck():
     text = "services:\n  intake:\n    depends_on: {db: {condition: service_healthy}}\n"
-    assert compose_problems(stack(text)) == ["db has no healthcheck, so intake waits for it for ever."]
+    assert compose_problems(stack(text)) == ["db has no healthcheck, so Compose cannot start intake."]
+
+
+def test_a_disabled_healthcheck_is_no_healthcheck():
+    for check in ("{disable: true}", '{test: ["NONE"]}', "{test: NONE}"):
+        text = "services:\n  intake:\n    depends_on: {db: {condition: service_healthy}}\n"
+        text += f"  db: {{healthcheck: {check}}}\n"
+        assert compose_problems(stack(text)) == ["db has no healthcheck, so Compose cannot start intake."], check
+    text = "services:\n  a:\n    depends_on: {b: {condition: service_healthy}}\n"
+    text += "  b: {healthcheck: {disable: false, test: [CMD, true]}}\n"
+    assert compose_problems(stack(text)) == []
+
+
+def test_a_one_shot_job_is_waited_for_until_it_completes():
+    text = "services:\n  intake:\n    depends_on: {migrate: {condition: service_completed_successfully}}\n"
+    text += "  migrate: {build: .}\n"
+    assert compose_problems(stack(text)) == []
 
 
 def test_an_empty_file_or_service_has_no_problems():

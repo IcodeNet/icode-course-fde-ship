@@ -1,0 +1,8 @@
+# The intake service's own packages: what its image runs, and nothing the course's tests or tools use (no pytest,
+# mypy, ruff or uv). The versions are course 1's pins. Make the lock file that the Dockerfile installs from, with
+# every package's hash, in this folder:
+#   uv pip compile requirements.in --generate-hashes --python-version 3.12 -o requirements.lock
+fastapi==0.168.5
+httpx==0.29.0
+pydantic-settings==2.16.4
+uvicorn==0.58.0

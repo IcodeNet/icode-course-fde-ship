@@ -5,14 +5,16 @@ services:
     build: .
     image: acme-law/intake:dev
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8000:8000"   # 8000: the port uvicorn serves the intake service on (step 1.1)
     environment:
       INTAKE_ENVIRONMENT: development
       INTAKE_REGION: eu-west-2
       INTAKE_DATABASE_URL: ${INTAKE_DATABASE_URL}
       INTAKE_MODEL_API_KEY: ${INTAKE_MODEL_API_KEY:?set it in your shell, never in this file}
-      INTAKE_MODEL_HOST: http://host.docker.internal:11434
-      AWS_ENDPOINT_URL: http://localstack:4566
+      INTAKE_MODEL_HOST: http://host.docker.internal:11434   # 11434: Ollama's port, on this computer, outside the stack
+      AWS_ENDPOINT_URL: http://localstack:4566   # 4566: LocalStack's one port for every AWS service it plays
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Docker Desktop knows this name; on Linux this line makes it this computer
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
       interval: 10s
@@ -28,7 +30,7 @@ services:
       POSTGRES_USER: intake
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in your shell}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5432:5432"   # 5432: PostgreSQL's port
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U intake"]
       interval: 5s

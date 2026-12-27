@@ -137,6 +137,14 @@ def test_the_recorded_image_is_blocked_by_two_flaws():
 # watch_list: serious flaws with no fix yet.
 
 
+def test_a_flaw_found_at_two_versions_is_watched_once_with_the_first():
+    first = flaw(fixed_in="", target="os")
+    second = Flaw(
+        id="CVE-2099-1", package="libssl3", installed="3.0.16-2", fixed_in="", severity="CRITICAL", target="x"
+    )
+    assert watch_list([first, second]) == ["CRITICAL CVE-2099-1 in libssl3 3.0.17-1: no fix yet."]
+
+
 def test_serious_flaws_with_no_fix_are_watched_once_each():
     found = [flaw(fixed_in=""), flaw(fixed_in="", target="Python"), flaw(id="CVE-2099-2", severity="HIGH", fixed_in="")]
     assert watch_list(found) == [
@@ -167,9 +175,18 @@ def component(*licences):
 
 def test_an_or_expression_is_fine_when_one_choice_is_allowed_and_an_and_is_not():
     assert licences_to_review(component({"expression": "GPL-3.0-only OR MIT"})) == []
-    assert licences_to_review(component({"expression": "GPL-3.0-only AND MIT"})) == [
-        "pkg 1.0: GPL-3.0-only AND MIT needs a review."
+    assert licences_to_review(component({"expression": "GPL-3.0-only OR AGPL-3.0-only"})) == [
+        "pkg 1.0: GPL-3.0-only OR AGPL-3.0-only needs a review."
     ]
+    for expression in (
+        "GPL-3.0-only AND MIT",
+        "GPL-3.0-only AND (MIT OR Apache-2.0 OR ISC)",
+        "(MIT OR GPL-3.0-only)",
+        "MIT OR Apache-2.0 WITH LLVM-exception",
+        "MIT AND GPL-3.0-only OR ISC",
+        "MIT OR GPL-3.0-only)",
+    ):
+        assert licences_to_review(component({"expression": expression})) == [f"pkg 1.0: {expression} needs a review."]
 
 
 def test_one_allowed_licence_among_several_is_enough_and_all_are_named_when_none_is():

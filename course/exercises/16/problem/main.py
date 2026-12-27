@@ -87,7 +87,8 @@ def gate(found: list[Flaw], waivers: list[Waiver], today: date) -> list[str]:
 def watch_list(found: list[Flaw]) -> list[str]:
     """The serious flaws with no fix yet, to check again on every scan: severity in BLOCKING and no fixed version.
 
-    "<severity> <id> in <package> <installed>: no fix yet." in the order of `found`, each id and package once.
+    "<severity> <id> in <package> <installed>: no fix yet." in the order of `found`, each id and package once, with
+    the first installed version seen (the same package can be found in two targets, at two versions).
     """
     raise NotImplementedError("Not implemented: watch_list")
 
@@ -98,8 +99,10 @@ def licences_to_review(sbom: dict[str, Any], allowed: frozenset[str] = ALLOWED_L
 
     Each of `components` has a `name`, a `version` and `licenses`, a list whose items hold `license` with an `id`
     (an SPDX identifier) or a `name` (free text), or `expression` (an SPDX expression such as "MIT OR Apache-2.0").
-    A package is fine when one of its licences has an `id` in `allowed`, or an expression whose parts joined by
-    " OR " include one in `allowed` (an OR lets the firm choose). Otherwise:
+    A package is fine when one of its licences has an `id` in `allowed`, or is a simple expression, only ids joined by
+    " OR ", one of which is in `allowed` (an OR lets the firm choose). An expression with " AND ", " WITH " (an
+    exception added to a licence) or brackets always goes to review: it can oblige the firm to meet a licence it has
+    not agreed, as "GPL-3.0-only AND (MIT OR Apache-2.0)" does. Otherwise:
     - "<name> <version>: no licence recorded." when `licenses` is missing or empty;
     - "<name> <version>: <the licences, joined by ', '> needs a review." otherwise, each licence written as its id,
       its name or its expression, or "an unnamed licence" when it has none.

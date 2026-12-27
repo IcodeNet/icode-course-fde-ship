@@ -28,7 +28,9 @@ UNPARSED_FIELD = re.compile(r'field "(\w+)"')
 class Settings(BaseSettings):
     """The intake service's settings. Each field is read from INTAKE_<NAME>; one without a default is required."""
 
-    model_config = SettingsConfigDict(env_prefix=PREFIX, extra="ignore")
+    # hide_input_in_errors: a ValidationError says what is wrong with a value, never the value itself, wherever it is
+    # printed or logged.
+    model_config = SettingsConfigDict(env_prefix=PREFIX, extra="ignore", hide_input_in_errors=True)
 
     environment: Literal["development", "staging", "production"]
     region: str
@@ -40,7 +42,11 @@ class Settings(BaseSettings):
 
 
 class StartupError(Exception):
-    """The service refuses to start. `lines` says why, one problem a line, and never holds a setting's value."""
+    """The service refuses to start. `lines` says why, one problem a line.
+
+    A line never holds a secret, nor a value that pydantic rejected; a line about the firm's rules may name a region
+    or an origin, which are not secret and help the IT team find the setting.
+    """
 
     def __init__(self, lines: list[str]) -> None:
         super().__init__("\n".join(lines))
@@ -67,8 +73,9 @@ def setting_errors(error: ValidationError) -> list[str]:
     """One line per error in `error`, in its order: "<VARIABLE>: <message>".
 
     The variable is PREFIX and the field's name in capitals, such as INTAKE_DATABASE_URL: the name the IT team sets,
-    not the field's name in the code. The message is pydantic's own (`msg`), except that a missing variable says
-    "is not set". A line never holds the value that was set: pydantic's errors keep it as `input`, and a log is where
+    not the field's name in the code. The field is the first part of the error's location (`loc`): an error inside a
+    list, such as INTAKE_ALLOWED_ORIGINS='[1]', is at ("allowed_origins", 0). The message is pydantic's own (`msg`),
+    except that a missing variable says "is not set". A line never holds the value that was set: a log is where
     secrets leak.
     """
     raise NotImplementedError("Not implemented: setting_errors")
@@ -78,7 +85,7 @@ def rule_problems(settings: Settings) -> list[str]:
     """The firm's rules that depend on the environment, one line per broken rule, in this order. Empty means none.
 
     1. In staging and production, the region is one of UK_REGIONS:
-       "INTAKE_REGION: <region> is not a UK region; client data must stay in the UK."
+       "INTAKE_REGION: <region> is not a UK region; Acme Law keeps client data in the UK."
     2. In production, no allowed origin is `*` (any website):
        "INTAKE_ALLOWED_ORIGINS: * lets any website call the service."
     3. In production, every other allowed origin starts with https://, one line per origin, in order:
@@ -98,8 +105,11 @@ def startup(environ: Mapping[str, str]) -> Settings:
 
     Read the settings with read_settings.
     - A SettingsError (a list that is not JSON): raise StartupError(["<VARIABLE>: is not JSON; write a list such as
-      [\"https://intake.acme-law.example\"]"]) from it, with the variable that unparsed_variable names.
-    - A ValidationError: raise StartupError(setting_errors(error)) from it.
+      [\"https://intake.acme-law.example\"]"]), with the variable that unparsed_variable names.
+    - A ValidationError: raise StartupError(setting_errors(error)).
+    Raise both `from None`. A start-up error is not caught, so Python prints it to the platform's logs with every
+    exception it was raised from; the error from pydantic is left out of that chain, so nothing about the rejected
+    values is printed but the lines.
     - Settings that validate, where rule_problems finds any: raise StartupError with those.
     All the problems of one kind are reported together, so the IT team fixes them in one go, not one restart at a
     time.

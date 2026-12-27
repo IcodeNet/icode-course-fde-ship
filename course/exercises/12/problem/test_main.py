@@ -1,5 +1,7 @@
 """Tests for step 1.2. Settings come from mappings made in each test: no network, no .env file, no cloud account."""
 
+import traceback
+
 import pytest
 from pydantic import ValidationError
 
@@ -91,6 +93,10 @@ def test_a_rejected_secret_value_never_appears():
     assert not any(secret in line for line in lines for secret in SECRETS)
 
 
+def test_an_error_inside_a_list_names_the_lists_variable():
+    assert errors_for(env(allowed_origins="[1]")) == ["INTAKE_ALLOWED_ORIGINS: Input should be a valid string"]
+
+
 def test_a_name_without_the_prefix_is_not_read_and_case_does_not_matter():
     assert errors_for(env(region=None) | {"REGION": "uksouth"}) == ["INTAKE_REGION: is not set"]
     assert read_settings({name.lower(): value for name, value in GOOD.items()}).region == "uksouth"
@@ -105,13 +111,13 @@ def test_good_production_settings_break_no_rule():
 
 def test_production_outside_the_uk_is_refused():
     assert rule_problems(read_settings(env(region="us-east-1"))) == [
-        "INTAKE_REGION: us-east-1 is not a UK region; client data must stay in the UK."
+        "INTAKE_REGION: us-east-1 is not a UK region; Acme Law keeps client data in the UK."
     ]
 
 
 def test_staging_must_be_in_the_uk_too_and_development_need_not():
     assert rule_problems(read_settings(env(environment="staging", region="westeurope"))) == [
-        "INTAKE_REGION: westeurope is not a UK region; client data must stay in the UK."
+        "INTAKE_REGION: westeurope is not a UK region; Acme Law keeps client data in the UK."
     ]
     assert rule_problems(read_settings(env(environment="development", region="laptop"))) == []
 
@@ -155,7 +161,7 @@ def test_every_broken_rule_is_reported_in_order():
         env(region="us-east-1", allowed_origins='["*"]', log_level="DEBUG", model_host="http://m.acme-law.example")
     )
     assert rule_problems(settings) == [
-        "INTAKE_REGION: us-east-1 is not a UK region; client data must stay in the UK.",
+        "INTAKE_REGION: us-east-1 is not a UK region; Acme Law keeps client data in the UK.",
         "INTAKE_ALLOWED_ORIGINS: * lets any website call the service.",
         "INTAKE_LOG_LEVEL: DEBUG writes client data to the logs.",
         "INTAKE_MODEL_HOST: the model is called over http, so enquiries cross the network unencrypted.",
@@ -183,15 +189,31 @@ def test_invalid_settings_refuse_with_every_error_and_no_value():
     assert lines == ["INTAKE_DATABASE_URL: is not set", "INTAKE_MODEL_API_KEY: is not set"]
 
 
-def test_a_refusal_keeps_the_validation_error_as_its_cause():
-    with pytest.raises(StartupError) as caught:
-        startup(env(region=None))
-    assert isinstance(caught.value.__cause__, ValidationError)
+def test_a_refusal_leaves_pydantics_error_out_of_the_chain():
+    for environ in (env(region=None), env(allowed_origins="https://intake.acme-law.example")):
+        with pytest.raises(StartupError) as caught:
+            startup(environ)
+        assert caught.value.__cause__ is None and caught.value.__suppress_context__
+
+
+def test_a_rejected_key_never_reaches_the_printed_traceback():
+    fake_key = "sk-live-acme-fake-0000"  # short on purpose: an invented value shaped like a key
+    for environ in (env(model_host=fake_key), env(model_host=fake_key, region=None), env(log_level=fake_key)):
+        with pytest.raises(StartupError) as caught:
+            startup(environ)
+        printed = "".join(traceback.format_exception(caught.value))
+        assert fake_key not in printed and "StartupError" in printed
+
+
+def test_the_settings_hide_rejected_values_in_their_own_errors():
+    with pytest.raises(ValidationError) as caught:
+        read_settings(env(model_host="sk-live-acme-fake-0000"))
+    assert "sk-live-acme" not in str(caught.value)
 
 
 def test_broken_rules_refuse_too():
     assert refused(env(region="us-east-1")) == [
-        "INTAKE_REGION: us-east-1 is not a UK region; client data must stay in the UK."
+        "INTAKE_REGION: us-east-1 is not a UK region; Acme Law keeps client data in the UK."
     ]
 
 

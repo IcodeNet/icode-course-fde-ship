@@ -3,6 +3,7 @@
 Everything here reads YAML text: no Docker, no network and no cloud account. Run it with `python main.py`.
 """
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,10 @@ HERE = Path(__file__).parent
 
 # A setting whose name ends in one of these words holds a secret, as in Module 0.
 SECRET_WORDS = frozenset({"KEY", "TOKEN", "SECRET", "PASSWORD"})
+
+# A whole value that only refers to the shell: ${NAME}, ${NAME:?message}, ${NAME?message} or $NAME. A default
+# (${NAME:-value} or ${NAME-value}) is not one of them: its value is written in the file.
+REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*(?::?\?[^}]*)?\}|\$[A-Za-z_][A-Za-z0-9_]*")
 
 # The addresses that only this computer can reach: IPv4's and IPv6's loopback.
 LOOPBACK = frozenset({"127.0.0.1", "::1"})
@@ -51,10 +56,19 @@ def environment_problems(service: str, environment: dict[str, Any] | list[str]) 
 
     A secret is a setting whose name ends in a word of SECRET_WORDS (its last part after `_`, in any case) and whose
     value is written in the file. The mapping form is NAME: value; the list form is "NAME=value", or "NAME" alone,
-    which takes the value from the shell and writes none. A value that starts with `${` is a reference, filled in from
-    the shell when Compose runs, and an empty or missing value (NAME: with nothing after it) writes nothing.
+    which takes the value from the shell and writes none. A whole value that REFERENCE matches is filled in from the
+    shell when Compose runs, and an empty or missing value (NAME: with nothing after it) writes nothing. Anything
+    else is written, a default such as ${NAME:-hunter2} and a reference with text around it included.
     """
     raise NotImplementedError("Not implemented: environment_problems")
+
+
+def has_healthcheck(service: dict[str, Any]) -> bool:
+    """True when a service has a healthcheck that runs: present, not `disable: true`, and not a `test` of ["NONE"]."""
+    check = service.get("healthcheck")
+    if not isinstance(check, dict):
+        return False
+    return not check.get("disable") and check.get("test") not in (["NONE"], "NONE")
 
 
 def compose_problems(compose: dict[str, Any]) -> list[str]:
@@ -65,11 +79,14 @@ def compose_problems(compose: dict[str, Any]) -> list[str]:
        after `/`): "<service>: image <image> is not pinned to a version."
     2. port_problems for its `ports`.
     3. environment_problems for its `environment`.
-    4. For each service it depends on, in order, whose condition is not service_healthy:
-       "<service> waits for <dependency> with <condition>, not until it is ready: use condition: service_healthy."
+    4. For each service it depends on, in order:
+       - service_completed_successfully, for a job that runs once and exits, such as a migration: fine as it is.
+       - service_healthy, when the dependency has no working healthcheck (none, `disable: true`, or a `test` of
+         ["NONE"]): "<dependency> has no healthcheck, so Compose cannot start <service>."
+       - any other condition: "<service> waits for <dependency> with <condition>, not until it is ready: use
+         condition: service_healthy."
        The list form (`depends_on: [db]`) and a mapping with no `condition` mean service_started, Compose's
-       default. A dependency it waits for that has no `healthcheck`:
-       "<dependency> has no healthcheck, so <service> waits for it for ever."
+       default.
     """
     raise NotImplementedError("Not implemented: compose_problems")
 

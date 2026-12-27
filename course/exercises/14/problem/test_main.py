@@ -1,6 +1,7 @@
 """Tests for step 1.3. The app runs in memory behind httpx's ASGI transport: no server, no network, no cloud."""
 
 import asyncio
+import inspect
 import time
 
 import httpx
@@ -43,14 +44,21 @@ async def until(condition):
     raise AssertionError("the condition never became true")
 
 
-def with_work(state, checks=None):
-    """The app with a route that holds each request until the test lets it go."""
-    app = make_app(checks or {}, state)
+def with_work(state, checks=None, drain_s=5.0):
+    """The app with a route that holds each request until the test lets it go, and one gate per numbered request."""
+    app = make_app(checks or {}, state, drain_s=drain_s)
     gate = asyncio.Event()
+    gates = {1: asyncio.Event(), 2: asyncio.Event()}
+    app.state.gates = gates
 
     @app.post("/enquiries")
     async def take() -> dict[str, str]:
         await gate.wait()
+        return {"status": "taken"}
+
+    @app.post("/enquiries/{number}")
+    async def take_numbered(number: int) -> dict[str, str]:
+        await gates[number].wait()
         return {"status": "taken"}
 
     @app.post("/fails")
@@ -86,11 +94,21 @@ def test_no_checks_is_an_empty_answer():
     assert run(readiness({}, 0.1)) == {}
 
 
-def test_a_check_that_returns_something_falsy_has_failed():
+def test_a_check_that_returns_anything_but_true_has_failed():
     async def nothing():
         return None
 
-    assert run(readiness({"database": nothing}, 0.1)) == {"database": "failed"}
+    async def one():
+        return 1
+
+    assert run(readiness({"database": nothing, "cache": one}, 0.1)) == {"database": "failed", "cache": "failed"}
+
+
+def test_a_check_that_raises_its_own_timeout_has_failed_not_timed_out():
+    async def own_timeout():
+        raise TimeoutError("the database driver gave up")
+
+    assert run(readiness({"database": own_timeout}, 5)) == {"database": "failed"}
 
 
 # make_app: the probes.
@@ -201,15 +219,35 @@ def test_a_request_that_raises_is_still_uncounted():
     run(scenario())
 
 
-def test_new_work_is_refused_while_draining_and_never_counted():
+def test_new_work_is_still_served_and_counted_while_draining():
     async def scenario():
         state = State(draining=True)
         app, gate = with_work(state)
-        gate.set()
         async with client_for(app) as client:
-            reply = await client.post("/enquiries")
-            assert (reply.status_code, reply.json()) == (503, {"status": "draining"})
+            pending = asyncio.create_task(client.post("/enquiries"))
+            await until(lambda: state.in_flight == 1)
+            gate.set()
+            reply = await pending
+            assert (reply.status_code, reply.json()) == (200, {"status": "taken"})
         assert state.in_flight == 0
+
+    run(scenario())
+
+
+def test_readiness_rechecks_draining_after_its_checks():
+    async def scenario():
+        state = State()
+
+        async def slow_database():
+            await asyncio.sleep(0.2)
+            return True
+
+        async with client_for(make_app({"database": slow_database}, state)) as client:
+            probe = asyncio.create_task(client.get("/readyz"))
+            await asyncio.sleep(0.05)
+            state.draining = True
+            reply = await probe
+            assert (reply.status_code, reply.json()) == (503, {"status": "draining"})
 
     run(scenario())
 
@@ -238,9 +276,10 @@ def test_a_stop_waits_for_the_work_in_flight_to_finish():
             await asyncio.sleep(0.05)
             assert not stopping.done()
             assert (await client.get("/readyz")).status_code == 503
-            assert (await client.post("/enquiries")).status_code == 503
+            late = asyncio.create_task(client.post("/enquiries"))  # still arriving: served, and waited for too
+            await until(lambda: state.in_flight == 2)
             gate.set()
-            assert (await pending).status_code == 200
+            assert (await pending).status_code == 200 and (await late).status_code == 200
             assert await stopping == 0
 
     run(scenario())
@@ -260,3 +299,92 @@ def test_a_stop_gives_up_at_its_deadline_and_says_what_it_dropped():
             await asyncio.gather(*pending)
 
     run(scenario())
+
+
+def test_a_stop_waits_for_the_last_request_not_the_first():
+    async def scenario():
+        state = State()
+        app, _ = with_work(state)
+        gates = app.state.gates
+        async with client_for(app) as client:
+            first = asyncio.create_task(client.post("/enquiries/1"))
+            second = asyncio.create_task(client.post("/enquiries/2"))
+            await until(lambda: state.in_flight == 2)
+            stopping = asyncio.create_task(drain(state, 5))
+            gates[1].set()
+            assert (await first).status_code == 200
+            await asyncio.sleep(0.05)
+            assert not stopping.done() and state.in_flight == 1
+            gates[2].set()
+            assert (await second).status_code == 200
+            assert await stopping == 0
+
+    run(scenario())
+
+
+# POST /drain: how a Kubernetes preStop hook starts the drain from inside the container.
+
+
+def test_the_drain_route_drains_and_answers_when_it_is_over():
+    async def scenario():
+        state = State()
+        app, gate = with_work(state)
+        async with client_for(app) as client:
+            pending = asyncio.create_task(client.post("/enquiries"))
+            await until(lambda: state.in_flight == 1)
+            route = asyncio.create_task(client.post("/drain"))
+            await asyncio.sleep(0.05)
+            assert state.draining and not route.done()
+            gate.set()
+            await pending
+            reply = await route
+            assert (reply.status_code, reply.json()) == (200, {"status": "drained", "in_flight": 0})
+
+    run(scenario())
+
+
+def test_the_drain_route_reports_what_it_dropped_at_its_deadline():
+    async def scenario():
+        state = State()
+        app, gate = with_work(state, drain_s=0.05)
+        async with client_for(app) as client:
+            pending = asyncio.create_task(client.post("/enquiries"))
+            await until(lambda: state.in_flight == 1)
+            reply = await client.post("/drain")
+            assert reply.json() == {"status": "drained", "in_flight": 1}
+            gate.set()
+            await pending
+
+    run(scenario())
+
+
+def test_only_this_computer_may_start_a_drain():
+    async def scenario():
+        state = State()
+        for address in ("192.0.2.10", "10.0.0.7"):
+            transport = httpx.ASGITransport(app=make_app({}, state), client=(address, 40000))
+            async with httpx.AsyncClient(transport=transport, base_url="http://intake.acme-law.example") as client:
+                reply = await client.post("/drain")
+                assert (reply.status_code, reply.json()) == (403, {"status": "forbidden"}), address
+        assert not state.draining
+        transport = httpx.ASGITransport(app=make_app({}, state), client=("::1", 40000))
+        async with httpx.AsyncClient(transport=transport, base_url="http://intake.acme-law.example") as client:
+            assert (await client.post("/drain")).status_code == 200
+        assert state.draining
+
+    run(scenario())
+
+
+def test_a_caller_with_no_address_may_not_start_a_drain():
+    async def scenario():
+        state = State()
+        transport = httpx.ASGITransport(app=make_app({}, state), client=None)
+        async with httpx.AsyncClient(transport=transport, base_url="http://intake.acme-law.example") as client:
+            assert (await client.post("/drain")).status_code == 403
+        assert not state.draining
+
+    run(scenario())
+
+
+def test_the_drain_deadline_is_twenty_seconds_unless_given():
+    assert inspect.signature(make_app).parameters["drain_s"].default == 20.0

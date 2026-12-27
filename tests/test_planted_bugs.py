@@ -199,12 +199,6 @@ PLANTED = [
     ("10", "the digest is dropped", 'pinned = f"{spec.base}@{spec.digest}"', "pinned = spec.base"),
     (
         "10",
-        "the user is created after the files it runs",
-        'f"RUN useradd --system --uid {spec.uid} --no-create-home app",\n        "WORKDIR /app",\n        "COPY --from=build /app/packages /app/packages",\n        "COPY intake/ intake/",',
-        '"WORKDIR /app",\n        "COPY --from=build /app/packages /app/packages",\n        "COPY intake/ intake/",\n        f"RUN useradd --system --uid {spec.uid} --no-create-home app",',
-    ),
-    (
-        "10",
         "the code belongs to the service's own user, which can change it",
         '"COPY intake/ intake/",',
         'f"COPY --chown={spec.uid} intake/ intake/",',
@@ -216,7 +210,6 @@ PLANTED = [
         '"--host", "127.0.0.1", "--port", str(spec.port)',
     ),
     ("10", "an extra .dockerignore line goes before the rules", "lines.append(line)", "lines.insert(0, line)"),
-    ("10", "an extra .dockerignore line is added twice", "if line not in lines:", "if True:"),
     (
         "10",
         "the budget is counted in mebibytes, not millions of bytes",
@@ -276,7 +269,6 @@ PLANTED = [
         'results = dict.fromkeys(checks, "ok")',
     ),
     ("14", "a check that raises breaks readiness", '        except Exception:\n            return "failed"\n', ""),
-    ("14", "checks run without a time limit", "await asyncio.wait_for(check(), timeout_s)", "await check()"),
     (
         "14",
         "checks run one after another",
@@ -294,12 +286,6 @@ PLANTED = [
         "readiness still reports ready while draining",
         '        if state.draining:\n            return JSONResponse({"status": "draining"}, status_code=503)\n        results',
         "        results",
-    ),
-    (
-        "14",
-        "new work is accepted while draining",
-        '        if state.draining:\n            return JSONResponse({"status": "draining"}, status_code=503)\n        state.in_flight += 1',
-        "        state.in_flight += 1",
     ),
     (
         "14",
@@ -348,17 +334,10 @@ PLANTED = [
     ),
     (
         "16",
-        "an OR expression needs every choice to be allowed",
-        'any(part in allowed for part in item["expression"].split(" OR "))',
-        'item["expression"] in allowed',
-    ),
-    (
-        "16",
         "a licence's name is read as its id",
         'fine = fine or licence.get("id") in allowed',
         'fine = fine or (licence.get("id") or licence.get("name")) in allowed',
     ),
-    ("16", "a flaw with no fix is watched once per target", " and line not in lines:", ":"),
     (
         "18",
         "a port with no host is read as safe",
@@ -372,18 +351,11 @@ PLANTED = [
         "        return None",
     ),
     ("18", "IPv6's loopback is not counted", "if host in LOOPBACK:", 'if host == "127.0.0.1":'),
-    ("18", "a reference is read as a written secret", ' and not str(value).startswith("${")', ""),
     (
         "18",
         "the list form of depends_on is read as waiting for health",
         'else dict.fromkeys(map(str, depends), "service_started")',
         'else dict.fromkeys(map(str, depends), "service_healthy")',
-    ),
-    (
-        "18",
-        "a dependency with no healthcheck is accepted",
-        'elif "healthcheck" not in (services.get(dependency) or {}):',
-        "elif False:",
     ),
     ("18", "an image tagged latest is accepted", 'if not colon or tag == "latest":', "if not colon:"),
     (
@@ -391,6 +363,109 @@ PLANTED = [
         "a registry's port is read as an image tag",
         'str(image).split("/")[-1].rpartition(":")',
         'str(image).rpartition(":")',
+    ),
+    ("10", "the base image's pip is left in the final stage", '        "RUN python -m pip uninstall --yes pip",\n', ""),
+    ("10", "an extra line lets .env back in", "if line not in lines and not lets_env_in:", "if line not in lines:"),
+    ("10", "a digest with text around it is accepted", 'pattern=rf"^{DIGEST.pattern}$"', "pattern=DIGEST.pattern"),
+    (
+        "10",
+        "a size over the budget is shown at the budget",
+        'math.ceil(image["Size"] / 1_000_000)',
+        'round(image["Size"] / 1_000_000)',
+    ),
+    (
+        "12",
+        "pydantic's error, with its input, is chained to the refusal",
+        "raise StartupError(setting_errors(error)) from None",
+        "raise StartupError(setting_errors(error)) from error",
+    ),
+    ("12", "the settings show rejected values in their own errors", ", hide_input_in_errors=True)", ")"),
+    (
+        "14",
+        "readiness does not look at draining again after its checks",
+        '        results = await readiness(checks, timeout_s)\n        if state.draining:\n            return JSONResponse({"status": "draining"}, status_code=503)\n',
+        "        results = await readiness(checks, timeout_s)\n",
+    ),
+    (
+        "14",
+        "anyone may start a drain",
+        "if request.client is None or request.client.host not in LOOPBACK:",
+        "if False:",
+    ),
+    (
+        "14",
+        "the drain route answers before the drain is over",
+        "left = await drain(state, drain_s)",
+        "asyncio.ensure_future(drain(state, drain_s))\n        left = 0",
+    ),
+    (
+        "14",
+        "a check's own TimeoutError is read as timed out",
+        'return "timed out" if limit.expired() else "failed"',
+        'return "timed out"',
+    ),
+    (
+        "14",
+        "new work is refused while draining",
+        "        state.in_flight += 1\n        state.idle.clear()",
+        '        if state.draining:\n            return JSONResponse({"status": "draining"}, status_code=503)\n        state.in_flight += 1\n        state.idle.clear()',
+    ),
+    (
+        "14",
+        "a stop waits only for the first request",
+        "            if state.in_flight == 0:",
+        "            if state.in_flight <= 1:",
+    ),
+    ("16", "an expression with AND or brackets is accepted", "fine = fine or (simple and any(", "fine = fine or (any("),
+    ("16", "a flaw found at two versions is watched twice", " and (flaw.id, flaw.package) not in seen", ""),
+    (
+        "18",
+        "a default is read as a reference",
+        "REFERENCE.fullmatch(str(value)) is None",
+        'not str(value).startswith("$")',
+    ),
+    (
+        "18",
+        "a one-shot job is told to wait for health",
+        '            if condition == "service_completed_successfully":\n                continue\n',
+        "",
+    ),
+    (
+        "18",
+        "a disabled healthcheck is accepted",
+        'return not check.get("disable") and check.get("test") not in (["NONE"], "NONE")',
+        "return True",
+    ),
+    (
+        "10",
+        "the user is created after the files it runs",
+        'f"RUN useradd --system --uid {spec.uid} --no-create-home app",\n        "RUN python -m pip uninstall --yes pip",\n        "WORKDIR /app",\n        "COPY --from=build /app/packages /app/packages",\n        "COPY intake/ intake/",',
+        '"RUN python -m pip uninstall --yes pip",\n        "WORKDIR /app",\n        "COPY --from=build /app/packages /app/packages",\n        "COPY intake/ intake/",\n        f"RUN useradd --system --uid {spec.uid} --no-create-home app",',
+    ),
+    (
+        "10",
+        "an extra .dockerignore line is added twice",
+        "if line not in lines and not lets_env_in:",
+        "if not lets_env_in:",
+    ),
+    (
+        "14",
+        "checks run without a time limit",
+        "async with asyncio.timeout(timeout_s) as limit:",
+        "async with asyncio.timeout(None) as limit:",
+    ),
+    (
+        "16",
+        "an OR expression needs every choice to be allowed",
+        'any(part in allowed for part in expression.split(" OR "))',
+        'all(part in allowed for part in expression.split(" OR "))',
+    ),
+    ("18", "a reference is read as a written secret", " and REFERENCE.fullmatch(str(value)) is None", ""),
+    (
+        "18",
+        "a dependency with no healthcheck is accepted",
+        "elif not has_healthcheck(services.get(dependency) or {}):",
+        "elif False:",
     ),
 ]
 

@@ -8,11 +8,11 @@ Module 0 left the firm's IT manager with a list: the pilot's Dockerfile has six 
 
 ## Theory
 
-**Two stages: build here, run there.** Installing Python packages needs pip, its cache and sometimes compilers. Running the service needs none of them, and everything in an image is something to scan, patch and explain. A [multi-stage build](https://docs.docker.com/build/building/multi-stage/) installs the packages in a first stage, named `build`, and copies only the result into a second, final stage. Only the final stage becomes the image, so pip, its cache and the lock file never ship.
+**Two stages: build here, run there.** Installing Python packages needs pip, its cache and sometimes compilers. Running the service needs none of them, and everything in an image is something to scan, patch and explain. A [multi-stage build](https://docs.docker.com/build/building/multi-stage/) installs the packages in a first stage, named `build`, and copies only the result into a second, final stage. Only the final stage becomes the image, so the lock file, pip's cache and anything else the build needed (compilers, build tools) stay behind. One thing does not: `python:3.12-slim` itself ships pip, so it would be in the final stage too, and the scanner of step 1.4 would report pip's flaws in an image that never runs pip. The final stage removes it, as root, before `USER`. A distroless base image (one with only the runtime, and no package manager or shell) leaves it out from the start.
 
-**Pinned by digest.** Step 0.1 accepted any tag other than `latest`. Production goes further: both stages start `FROM python:3.12-slim@sha256:…`, so the tag says which series you meant and the digest says which exact image you tested. When the base image is updated, the digest in the Dockerfile changes in a reviewed pull request, and nothing changes without one.
+**Pinned by digest.** Step 0.1 accepted any tag other than `latest`. Production goes further: both stages start `FROM python:3.12-slim@sha256:…`, so the tag says which series you meant and the digest says which exact image you tested. A digest is a hash of the image's contents, so it can only ever name one image. When the base image is updated, the digest in the Dockerfile changes in a reviewed pull request, and nothing changes without one.
 
-**Hashes for packages too.** `pip install --require-hashes -r requirements.lock` refuses any package whose file does not match the hash in the lock file ([pip's secure installs](https://pip.pypa.io/en/stable/topics/secure-installs/)). The course's own `requirements.lock` is made the same way, with `uv pip compile --generate-hashes`.
+**Hashes for packages too.** `pip install --require-hashes -r requirements.lock` refuses any package whose file does not match the hash in the lock file ([pip's secure installs](https://pip.pypa.io/en/stable/topics/secure-installs/)). The image needs a lock file of its own: the service's runtime packages (FastAPI, uvicorn, pydantic-settings, httpx), not the course's, which also pins pytest, mypy, ruff and uv for the tests. `requirements.in`, given in this step, lists them; `uv pip compile requirements.in --generate-hashes --python-version 3.12 -o requirements.lock` makes the lock file with every package's hash, the same way the course's own lock file is made.
 
 **A user, created before the files, that cannot change its own code.** The final stage creates a system user with a fixed number (a UID, user id, here 10001) and runs as it with `USER 10001`. A number rather than a name lets a platform check, without looking inside the image, that it does not run as root (UID 0). The code is copied without `--chown`, so it belongs to root and the service can read it but not change it: a flaw in the service cannot rewrite the service.
 
@@ -27,11 +27,12 @@ id: why-two-stages
 prompt: Why does the intake image install its packages in a build stage and copy them into a second stage?
 options:
   - Because Docker cannot run pip in the final stage
-  - So that pip, its cache and the lock file never reach the image the firm runs, which is smaller and has less to patch
-  - So that the build is faster on every change
-answer: So that pip, its cache and the lock file never reach the image the firm runs, which is smaller and has less to patch
+  - So that the lock file, pip's cache and the build's tools stay behind, and the image the firm runs is smaller and has less to patch
+  - So that pip can never be in the final image, whatever the base image holds
+answer: So that the lock file, pip's cache and the build's tools stay behind, and the image the firm runs is smaller and has less to patch
 explanation: >-
-  Only the last stage becomes the image. Everything needed only to build stays behind in the build stage, so the
+  Only the last stage becomes the image. Everything needed only to build stays behind in the build stage. The base
+  image's own pip is in both stages, which is why the final stage removes it. So the
   image holds the service and what it needs to run, and nothing else to scan or explain.
 ```
 
@@ -75,7 +76,7 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` holds `ImageSpec`, what the image is built from, with rules that refuse a spec that cannot be right (user 0, a port under 1024, a malformed digest, the tag `latest`), and `INTAKE`, the intake service's spec. `review.py` is step 0.1's Dockerfile review, given so the tests can check your Dockerfile with it. Write three functions, and read `test_main.py` first:
+`main.py` holds `ImageSpec`, what the image is built from, with rules that refuse a spec that cannot be right (user 0, a port under 1024, a malformed digest, the tag `latest`), and `INTAKE`, the intake service's spec. `review.py` is step 0.1's Dockerfile review, given so the tests can check your Dockerfile with it. `requirements.in` lists the service's runtime packages, from which the image's lock file is made. Write three functions, and read `test_main.py` first:
 
 - `render_dockerfile(spec)` returns the Dockerfile in its docstring, exactly: two stages, both pinned by digest.
 - `render_dockerignore(extra)` returns the `.dockerignore`: the course's lines first, so `.env` stays out and `.env.example` is let back in, then any extra lines once each.
@@ -83,7 +84,7 @@ explanation: >-
 
 Press **Run tests**. Red at the start is normal. Then run `python main.py` in this step's folder (`.workshop/tracks/python/playgrounds/10`), as in step 0.1: it prints the Dockerfile, step 0.1's verdict on it, and the problems of the pilot's image and of the intake image.
 
-**If you have Docker (optional).** Save the printed Dockerfile in a folder with an `intake/` package and a lock file, then `docker build -t acme-law/intake:dev .` and `docker image inspect acme-law/intake:dev` show the same fields the tests read. The digest in `INTAKE` is invented, so put the real digest of `python:3.12-slim` in its place first: `docker buildx imagetools inspect python:3.12-slim` prints it. No test needs Docker.
+**If you have Docker (optional).** Save the printed Dockerfile in a folder with an `intake/` package and the runtime lock file made from `requirements.in` (above), then `docker build -t acme-law/intake:dev .` and `docker image inspect acme-law/intake:dev` show the same fields the tests read. The digest in `INTAKE` is invented, so put the real digest of `python:3.12-slim` in its place first: `docker buildx imagetools inspect python:3.12-slim` prints it. No test needs Docker.
 
 ## Recap and next
 

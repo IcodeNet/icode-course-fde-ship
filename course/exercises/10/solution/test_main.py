@@ -14,6 +14,7 @@ EXPECTED = (
     "RUN pip install --no-cache-dir --require-hashes --target /app/packages -r requirements.lock\n"
     f"FROM python:3.12-slim@{DIGEST}\n"
     "RUN useradd --system --uid 10001 --no-create-home app\n"
+    "RUN python -m pip uninstall --yes pip\n"
     "WORKDIR /app\n"
     "COPY --from=build /app/packages /app/packages\n"
     "COPY intake/ intake/\n"
@@ -47,10 +48,14 @@ def test_both_stages_start_from_the_base_pinned_by_its_digest():
     assert froms == [f"python:3.13-slim@sha256:{'0a' * 32} AS build", f"python:3.13-slim@sha256:{'0a' * 32}"]
 
 
-def test_pip_and_the_lock_file_never_reach_the_final_stage():
+def test_the_lock_file_stays_behind_and_the_base_images_pip_is_removed():
     final = final_stage(render_dockerfile(INTAKE))
-    assert not any("pip" in i.arguments for i in final if i.keyword == "RUN")
+    runs = [i.arguments for i in final if i.keyword == "RUN"]
+    assert [run for run in runs if "pip" in run] == ["python -m pip uninstall --yes pip"]
     assert not any("requirements.lock" in i.arguments for i in final)
+    user = next(n for n, i in enumerate(final) if i.keyword == "USER")
+    removal = next(n for n, i in enumerate(final) if "pip uninstall" in i.arguments)
+    assert removal < user  # only root can remove it
 
 
 def test_the_user_exists_before_the_files_and_the_code_belongs_to_root():
@@ -81,6 +86,8 @@ def test_the_spec_decides_the_user_the_port_the_app_and_the_lock():
         {"uid": 999},
         {"port": 80},
         {"digest": "sha256:short"},
+        {"digest": "xx sha256:" + "4f" * 32 + " yy"},
+        {"digest": "sha256:" + "4f" * 32 + "\nUSER root"},
         {"base": "python"},
         {"base": "python:latest"},
         {"base": "python:latest extra"},
@@ -107,9 +114,28 @@ def test_extra_lines_come_after_and_once():
     assert text.count(".git\n") == 1
 
 
-def test_an_extra_line_cannot_let_env_back_in_before_the_rules():
-    text = render_dockerignore(("!.env",))
-    assert text.splitlines()[:3] == [".env", ".env.*", "!.env.example"]
+def test_an_extra_line_cannot_let_env_back_in():
+    for line in (
+        "!.env",
+        "!/.env",
+        "!**/.env",
+        "!.env*",
+        "!*",
+        "!.env.production",
+        "!.env.local",
+        "!.e*",
+        "!.e?v",
+        "!*.production",
+    ):
+        text = render_dockerignore((line, "docs"))
+        assert excludes_env(text), line
+        assert text.splitlines()[:3] == [".env", ".env.*", "!.env.example"]
+        assert line not in text.splitlines() and text.endswith("tests\ndocs\n"), line
+
+
+def test_an_extra_line_that_lets_other_files_in_or_keeps_more_out_is_kept():
+    assert render_dockerignore(("docs", "!docs/README.md")).endswith("docs\n!docs/README.md\n")
+    assert render_dockerignore((".envrc", "*.env")).endswith("tests\n.envrc\n*.env\n")
 
 
 # image_problems: the built image, read from docker image inspect.
@@ -121,7 +147,7 @@ def test_the_built_intake_image_has_no_problems():
 
 def test_the_pilots_image_has_four_problems_in_order():
     assert image_problems(load_inspect("image-pilot.json"), INTAKE, budget_mb=250) == [
-        "the image is 1184 MB, over the budget of 250 MB.",
+        "the image is 1185 MB, over the budget of 250 MB.",
         "the image runs as root: Config.User is not set.",
         "the image holds MODEL_API_KEY in its environment.",
         "the image does not expose 8000/tcp.",
@@ -136,11 +162,13 @@ def image(**config):
 def test_the_budget_is_in_millions_of_bytes_and_the_size_is_rounded():
     assert image_problems(image(), INTAKE, budget_mb=100) == []
     over = [{"Size": 100_000_001, "Config": image()[0]["Config"]}]
-    assert image_problems(over, INTAKE, budget_mb=100) == ["the image is 100 MB, over the budget of 100 MB."]
+    assert image_problems(over, INTAKE, budget_mb=100) == ["the image is 101 MB, over the budget of 100 MB."]
     big = [{"Size": 250_600_000, "Config": image()[0]["Config"]}]
     assert image_problems(big, INTAKE, budget_mb=200) == ["the image is 251 MB, over the budget of 200 MB."]
-    small = [{"Size": 3_500_000, "Config": image()[0]["Config"]}]
+    small = [{"Size": 3_000_001, "Config": image()[0]["Config"]}]
     assert image_problems(small, INTAKE, budget_mb=1) == ["the image is 4 MB, over the budget of 1 MB."]
+    exact = [{"Size": 3_000_000, "Config": image()[0]["Config"]}]
+    assert image_problems(exact, INTAKE, budget_mb=1) == ["the image is 3 MB, over the budget of 1 MB."]
 
 
 @pytest.mark.parametrize("user", ["", "root", "0", "0:0", "root:app"])

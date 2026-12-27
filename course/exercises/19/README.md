@@ -11,7 +11,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 1.1 · An image the IT team accepts
 
 - **The problem.** A list of what was wrong with the pilot's Dockerfile, and no Dockerfile the firm could run; and no way to see what a built image really holds.
-- **Our approach.** Two stages, both pinned by digest, packages installed with their hashes in the build stage only, a numbered user created before the files, code owned by root, uvicorn on `0.0.0.0`; checked by step 0.1's review. Then `docker image inspect` read for size, user, environment and port.
+- **Our approach.** Two stages, both pinned by digest, the runtime packages installed with their hashes in the build stage only, the base image's own pip removed from the final stage, a numbered user created before the files, code owned by root, uvicorn on `0.0.0.0`; checked by step 0.1's review. Then `docker image inspect` read for size, user, environment and port.
 - **In production?** Yes. Teams also build for the platform's processor type, sign the image, and let a bot such as Renovate propose each new base digest; Module 2 runs the build and both checks in the pipeline.
 
 ### 1.2 · Settings checked at start-up
@@ -23,8 +23,8 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 1.3 · Health, readiness and a clean stop
 
 - **The problem.** The platform could not tell a live container from a ready one, and a deployment dropped the enquiries in flight.
-- **Our approach.** Liveness that only says the process is alive; readiness that runs every check at once with a time limit and names what failed; a drain that answers 503, refuses new work and waits for the work in flight up to a deadline.
-- **In production?** Yes. The probe paths, intervals and the grace period are set in the platform's configuration (Module 5's Terraform), and the drain is started from the app's shutdown when SIGTERM arrives.
+- **Our approach.** Liveness that only says the process is alive; readiness that runs every check at once with a time limit, names what failed, and looks at draining again after its checks; a drain, started from inside the container by `POST /drain`, that answers 503 on readiness and keeps serving while it waits for the work in flight up to a deadline.
+- **In production?** Yes. The drain starts before uvicorn's own shutdown, which stops listening first and runs the app's shutdown code last: from a Kubernetes `preStop` hook that calls `POST /drain`, or, where there is no such hook, with uvicorn's `--timeout-lame-duck`, which keeps serving for a few seconds after SIGTERM. The grace period covers the drain and `--timeout-graceful-shutdown`. The probe paths, intervals and grace period are set in the platform's configuration (Module 5's Terraform).
 
 ### 1.4 · What is inside the image
 
@@ -35,7 +35,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 1.5 · A local stack to run it with
 
 - **The problem.** The pilot's Compose file opened the database to the network, held its password, and started the service before the database answered.
-- **Our approach.** A check of the file as data: loopback-only ports, secrets by reference, pinned images, and dependencies waited for until healthy.
+- **Our approach.** A check of the file as data: loopback-only ports, secrets by reference (a default counts as written), pinned images, dependencies waited for until healthy, with a healthcheck that runs, and one-shot jobs waited for until they complete.
 - **In production?** The production stack is the platform's, not Compose; the local stack is for engineers and for the customer's team after the handover.
 
 ## Check questions
