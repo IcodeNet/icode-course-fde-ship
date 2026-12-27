@@ -1,8 +1,8 @@
 {
-  "name": "icode-course",
+  "name": "icode-course-fde-ship",
   "private": true,
   "type": "module",
-  "description": "Icode Workshop course.",
+  "description": "Icode Workshop course: ship it in the customer's environment, in Python, offline and free.",
   "engines": {
     "node": ">=22.13.0"
   },
@@ -15,15 +15,19 @@
     "validate": "node icode/run.mjs validate",
     "certificate": "node icode/run.mjs certificate",
     "learn:write": "node icode/learn.mjs write",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "node icode/python-env.mjs typecheck",
     "test": "node icode/acceptance.mjs",
     "test:browser": "node icode/browser.mjs",
-    "test:tools": "vitest run --dir icode --testTimeout=60000"
+    "test:tools": "vitest run --dir icode --testTimeout=60000 && node icode/python-env.mjs repo-tests",
+    "local-model": "node icode/local-model.mjs",
+    "setup:python": "node icode/python-env.mjs setup",
+    "doctor:python": "node icode/python-env.mjs doctor"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "@types/node": "^22.10.0",
-    "typescript": "^7.0.0",
     "vitest": "5.1.2"
+  },
+  "config": {
+    "localModel": "llama3.2"
   }
 }

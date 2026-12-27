@@ -475,7 +475,7 @@ export const ISSUE_STATUSES = new Set(["dead", "moved", "anchor-missing", "sign-
  */
 export const KNOWN_SIGN_IN = new Set([
   // README.md: "Report a problem" opens GitHub's new-issue chooser, which needs a GitHub account.
-  "https://github.com/IcodeNet/icode-course-template/issues/new/choose",
+  "https://github.com/IcodeNet/icode-course-fde-ship/issues/new/choose",
 ]);
 
 /**

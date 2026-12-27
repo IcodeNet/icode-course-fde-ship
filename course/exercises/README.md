@@ -1,21 +1,28 @@
-This is the course home page, the first thing a learner sees. Say in one or two sentences which problem the course solves. Keep the page short, so that the outline below stays in view. Step 01 explains everything in full.
+A pilot runs on the engineer's laptop, with a key in a file and an open port. A law firm's client data cannot go there. This course teaches how to ship an AI service where the customer runs things, in Python, for an invented firm of solicitors, with every test offline and at no cost.
 
-**The goal.** Say in one sentence what the learner can do at the end.
+**The goal.** Run an AI service in the customer's environment the way production teams do: a container image the customer's IT team accepts, CI/CD (a pipeline that tests, builds and releases every change) in GitHub Actions, secrets in a secret store, sign-in through the firm's own identity provider with OAuth and OIDC, network limits, client data kept in the UK, an audit log, cost alerts, and a handover the firm's team can run. We build the [client intake assistant](https://github.com/IcodeNet/icode-law-intake-assistant) for an invented law firm, because a firm cannot send client data to a service it does not control.
 
 **The main terms.**
 
 | Term | The question it answers |
 |---|---|
-| First term | Replace with a plain question |
-| Second term | Replace with a plain question |
+| Container image and Dockerfile | What exactly do we ship, and how is it built? |
+| CI/CD | How is every change tested, built and released, without anyone's laptop? |
+| Secret and secret store | Where do keys and passwords live, if not in the code? |
+| OAuth and OIDC | Who is asking, and what may they do? |
+| Network limits | Who can reach the service, and what can it reach? |
+| Data residency | Where is client data stored and processed? |
+| Audit log | Who saw or changed what, and when? |
+| Cost alert | Who hears about the bill before it is spent? |
+| Handover | Can the customer's team run it without us? |
 
-**Where this course fits.** Show the path to becoming an AI engineer, with this course on it.
+**Where this course fits.** It is course 7 of the forward deployed AI engineer track, after [course 6, Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data), and it builds on [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python). [Course 8, The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone) comes next.
 
-1. The course before, with a link: what it gives the learner.
-2. **This course:** what it adds.
-3. The course after, with a link: what it builds on top.
+**What is ready:** Module 0, the opening: a review of the pilot's Dockerfile, and a scan of the secrets its repository has already shared. Modules 1 to 7 are coming soon, as described in the course plan, `docs/course-plan.md` in [the course's repository](https://github.com/IcodeNet/icode-course-fde-ship): a container the customer can run, CI/CD with GitHub Actions, secrets and configuration, sign-in with OAuth and OIDC, network limits and data residency, cost alerts and handover, and the capstone, the acme-law client intake assistant.
 
-**Before you start:** say what the learner needs to know and install, with a link for each program and the command that checks it.
+**Before you start:** you need course 1, or the same skills, and Python 3.12 or later from [python.org](https://www.python.org/downloads/) (`python3 --version` checks it). `npm run setup` installs the course's tools into its own environment, and `npm run doctor` checks them. No cloud account, no Docker and no API key is needed. Step 0.1, **Start here**, explains everything in full.
+
+**Optional, free: Docker.** [Docker Engine](https://docs.docker.com/engine/install/) or [Podman](https://podman.io/docs/installation) lets you build and run the images yourself from Module 1. No test needs it.
 
 **Not sure what is set up?** Run `npm run help` in the `course` folder. It shows what is done, explains each step and gives the next command. It changes nothing.
 

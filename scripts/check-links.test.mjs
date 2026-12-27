@@ -328,7 +328,7 @@ test("--fix never rewrites into the classic documentation; it leaves that redire
 });
 
 test("a redirect to a sign-in page is sign-in, never a rewrite to the sign-in URL", async () => {
-  const issues = "https://github.com/IcodeNet/icode-course-template/issues/new/choose";
+  const issues = "https://github.com/IcodeNet/icode-course-fde-ship/issues/new/choose";
   const login = "https://github.com/login?return_to=" + encodeURIComponent(issues);
   const fetchImpl = async (url) => {
     if (url === issues) return response(200, { url: login });
@@ -411,7 +411,7 @@ test("the nightly issue lists sign-in redirects next to dead links, and nothing 
 });
 
 test("a known sign-in link stays out of the nightly issue; any other sign-in result still opens it", () => {
-  const chooser = "https://github.com/IcodeNet/icode-course-template/issues/new/choose";
+  const chooser = "https://github.com/IcodeNet/icode-course-fde-ship/issues/new/choose";
   assert.ok(KNOWN_SIGN_IN.has(chooser), "README's Report a problem link is expected to ask for sign-in");
   for (const url of KNOWN_SIGN_IN) assert.equal(new URL(url).href, url, "entries are exact, normalised URLs");
   const signIn = (url, line) => ({ status: "sign-in", url, file: "README.md", line, heading: "Report a problem", detail: "redirects to a sign-in page (github.com/login)" });
@@ -421,7 +421,7 @@ test("a known sign-in link stays out of the nightly issue; any other sign-in res
   for (const url of [chooser + "?template=bug.md", "https://github.com/IcodeNet/other/issues/new/choose"])
     assert.match(issueBody({ results: [signIn(url, 9)], proposals: [], manual: [] }), new RegExp("^- sign-in: " + url.replace(/[.?]/g, "\\$&") + " ", "m"));
   // A known URL is only skipped as a sign-in: if it goes dead, the issue lists it.
-  assert.match(issueBody({ results: [{ ...signIn(chooser, 73), status: "dead" }], proposals: [], manual: [] }), /^- dead: https:\/\/github\.com\/IcodeNet\/icode-course-template\/issues\/new\/choose /m);
+  assert.match(issueBody({ results: [{ ...signIn(chooser, 73), status: "dead" }], proposals: [], manual: [] }), /^- dead: https:\/\/github\.com\/IcodeNet\/icode-course-fde-ship\/issues\/new\/choose /m);
   // Next to a real finding, the expected one is still left out.
   const body = issueBody({ results: [signIn(chooser, 73), signIn("https://portal.example.com/", 12)], proposals: [], manual: [] });
   assert.ok(body.includes("- sign-in: https://portal.example.com/ ") && !body.includes(chooser), body);

@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ensureEnginePinned, readPin, setupEngine, syncEngine } from "./engine-lib.mjs";
+import { useCourseVenv } from "./python-env.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const engine = resolve(root, process.env.ICODE_ENGINE_DIR || ".icode/engine");
@@ -62,8 +63,10 @@ function trackArgs(args) {
 }
 
 const passed = process.argv.slice(2);
+// The Python adapter runs `python3 -m pytest`: the course's virtual environment (course/.venv) comes first on PATH.
 const child = spawn(process.execPath, [join(engine, "packages/cli/bin.mjs"), ...passed, ...trackArgs(passed), "--content", root], {
   stdio: "inherit",
+  env: useCourseVenv(root, { ...process.env }),
 });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
 child.on("exit", (code) => {

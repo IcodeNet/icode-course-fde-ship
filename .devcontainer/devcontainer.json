@@ -1,8 +1,11 @@
 {
-  "name": "Icode course",
-  // Node.js 22 (the course needs 22.13 or later) with git. A course that needs more tools adds devcontainer features here.
+  "name": "Ship it in the customer's environment",
+  // Node.js 22 (the Icode Workshop engine needs 22.13 or later) with git, plus Python 3.12 (the course needs 3.12 or later). Setup installs Pydantic, pytest, uv, ruff and mypy into course/.venv, and each module adds the libraries it uses. No cloud account, Docker or API key is needed.
   "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
-  // Once, when the codespace is created: the pinned engine and the course dependencies.
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" }
+  },
+  // Once, when the codespace is created: the pinned engine, the course dependencies and the Python environment.
   "postCreateCommand": "cd course && npm run setup",
   // Each time a client attaches, after setup: `npm start` in a terminal of its own, unless the workshop is already
   // running (start-workshop.sh checks port 5173 first).
