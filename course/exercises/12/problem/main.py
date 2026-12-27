@@ -1,0 +1,127 @@
+"""Step 1.2: the intake service's settings, read from the environment and checked before it serves a request.
+
+Everything here reads a mapping of environment variables: no network and no cloud account. Run it with
+`python main.py`.
+"""
+
+import os
+import re
+from collections.abc import Mapping
+from typing import Literal
+from unittest import mock
+
+from pydantic import HttpUrl, SecretStr, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict, SettingsError
+
+# Every setting of the service is an environment variable that starts with this, such as INTAKE_REGION.
+PREFIX = "INTAKE_"
+
+# The cloud regions where the firm allows client data: Azure's UK South (London) and UK West (Cardiff), and AWS's
+# eu-west-2 (London). Module 5 checks the infrastructure against the same list.
+UK_REGIONS = frozenset({"uksouth", "ukwest", "eu-west-2"})
+
+
+# The field that pydantic-settings could not parse, in its SettingsError: 'error parsing value for field "x" ...'.
+UNPARSED_FIELD = re.compile(r'field "(\w+)"')
+
+
+class Settings(BaseSettings):
+    """The intake service's settings. Each field is read from INTAKE_<NAME>; one without a default is required."""
+
+    model_config = SettingsConfigDict(env_prefix=PREFIX, extra="ignore")
+
+    environment: Literal["development", "staging", "production"]
+    region: str
+    database_url: SecretStr
+    model_api_key: SecretStr
+    model_host: HttpUrl
+    allowed_origins: list[str] = []
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+
+class StartupError(Exception):
+    """The service refuses to start. `lines` says why, one problem a line, and never holds a setting's value."""
+
+    def __init__(self, lines: list[str]) -> None:
+        super().__init__("\n".join(lines))
+        self.lines = lines
+
+
+def read_settings(environ: Mapping[str, str]) -> Settings:
+    """Settings read from `environ` alone, as if it were the process's whole environment. No .env file is read.
+
+    A list, such as INTAKE_ALLOWED_ORIGINS, is written as JSON: ["https://intake.acme-law.example"]. Text that is not
+    JSON raises pydantic-settings' SettingsError, before any field is validated.
+    """
+    with mock.patch.dict(os.environ, dict(environ), clear=True):
+        return Settings()  # type: ignore[call-arg]  # the fields come from the environment, not arguments
+
+
+def unparsed_variable(error: SettingsError) -> str:
+    """The variable whose value pydantic-settings could not parse, such as INTAKE_ALLOWED_ORIGINS."""
+    found = UNPARSED_FIELD.search(str(error))
+    return PREFIX + (found.group(1).upper() if found else "SETTINGS")
+
+
+def setting_errors(error: ValidationError) -> list[str]:
+    """One line per error in `error`, in its order: "<VARIABLE>: <message>".
+
+    The variable is PREFIX and the field's name in capitals, such as INTAKE_DATABASE_URL: the name the IT team sets,
+    not the field's name in the code. The message is pydantic's own (`msg`), except that a missing variable says
+    "is not set". A line never holds the value that was set: pydantic's errors keep it as `input`, and a log is where
+    secrets leak.
+    """
+    raise NotImplementedError("Not implemented: setting_errors")
+
+
+def rule_problems(settings: Settings) -> list[str]:
+    """The firm's rules that depend on the environment, one line per broken rule, in this order. Empty means none.
+
+    1. In staging and production, the region is one of UK_REGIONS:
+       "INTAKE_REGION: <region> is not a UK region; client data must stay in the UK."
+    2. In production, no allowed origin is `*` (any website):
+       "INTAKE_ALLOWED_ORIGINS: * lets any website call the service."
+    3. In production, every other allowed origin starts with https://, one line per origin, in order:
+       "INTAKE_ALLOWED_ORIGINS: <origin> is not https."
+    4. In production, the log level is not DEBUG, which logs requests in full:
+       "INTAKE_LOG_LEVEL: DEBUG writes client data to the logs."
+    5. Outside development, the model host is https:
+       "INTAKE_MODEL_HOST: the model is called over http, so enquiries cross the network unencrypted."
+
+    Development, on a laptop with invented data, has none of these rules.
+    """
+    raise NotImplementedError("Not implemented: rule_problems")
+
+
+def startup(environ: Mapping[str, str]) -> Settings:
+    """The settings the service starts with, or StartupError with every reason it must not start.
+
+    Read the settings with read_settings.
+    - A SettingsError (a list that is not JSON): raise StartupError(["<VARIABLE>: is not JSON; write a list such as
+      [\"https://intake.acme-law.example\"]"]) from it, with the variable that unparsed_variable names.
+    - A ValidationError: raise StartupError(setting_errors(error)) from it.
+    - Settings that validate, where rule_problems finds any: raise StartupError with those.
+    All the problems of one kind are reported together, so the IT team fixes them in one go, not one restart at a
+    time.
+    """
+    raise NotImplementedError("Not implemented: startup")
+
+
+# The environment the pilot ran with in production, as the firm's IT team found it. Every value is invented.
+PILOT_ENVIRONMENT = {
+    "INTAKE_ENVIRONMENT": "production",
+    "INTAKE_REGION": "us-east-1",
+    "INTAKE_MODEL_API_KEY": "acme-pilot-not-a-real-key",
+    "INTAKE_MODEL_HOST": "http://models.acme-law.example",
+    "INTAKE_ALLOWED_ORIGINS": '["*"]',
+    "INTAKE_LOG_LEVEL": "DEBUG",
+}
+
+
+if __name__ == "__main__":
+    try:
+        startup(PILOT_ENVIRONMENT)
+    except StartupError as refused:
+        print("The intake service refuses to start:")
+        for line in refused.lines:
+            print(" ", line)

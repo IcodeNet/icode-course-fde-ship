@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "What is inside the image",
+  "description": "A vulnerability scanner's JSON report and the image's software bill of materials, read into a gate: serious flaws with a fix block the build unless a waiver with an owner and an end date covers them, flaws with no fix are watched, and licences the firm has not agreed are named.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement flaws, waiver_problems, gate, watch_list and licences_to_review in main.py, then run the tests."
+}

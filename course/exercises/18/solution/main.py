@@ -1,0 +1,131 @@
+"""Step 1.5: the intake service's local stack, a Docker Compose file, checked as data before anyone runs it.
+
+Everything here reads YAML text: no Docker, no network and no cloud account. Run it with `python main.py`.
+"""
+
+from pathlib import Path
+from typing import Any
+
+import yaml  # type: ignore[import-untyped]
+
+HERE = Path(__file__).parent
+
+# A setting whose name ends in one of these words holds a secret, as in Module 0.
+SECRET_WORDS = frozenset({"KEY", "TOKEN", "SECRET", "PASSWORD"})
+
+# The addresses that only this computer can reach: IPv4's and IPv6's loopback.
+LOOPBACK = frozenset({"127.0.0.1", "::1"})
+
+
+def load_compose(name: str) -> dict[str, Any]:
+    """A Compose file beside this one, read as data."""
+    compose: dict[str, Any] = yaml.safe_load((HERE / name).read_text(encoding="utf-8"))
+    return compose
+
+
+def published_host(port: str | int | dict[str, Any]) -> str | None:
+    """The host address a published port is bound to, or None when it is bound to every address of the computer.
+
+    The short form is "[HOST:]HOST_PORT:CONTAINER_PORT[/PROTOCOL]" or just "CONTAINER_PORT" (YAML may read that one
+    as a number), and an IPv6 host is written in brackets: "[::1]:8000:8000". The long form is a mapping with
+    `target`, `published` and, when it is bound to one address, `host_ip`. With no host, Compose publishes the port
+    on every address, and with only a container port it also picks a host port at random.
+    """
+    if isinstance(port, dict):
+        host = port.get("host_ip")
+        return str(host) if host else None
+    text = str(port)
+    if text.startswith("["):
+        return text[1 : text.index("]")]
+    parts = text.split(":")
+    return parts[0] if len(parts) == 3 else None
+
+
+def port_problems(service: str, ports: list[str | int | dict[str, Any]]) -> list[str]:
+    """One line per port of `service` that is not bound to a loopback address (LOOPBACK), in order:
+
+    "<service>: port <port> is published on every network this computer is on; bind it to 127.0.0.1."
+    when it has no host, and "<service>: port <port> is published on <host>; bind it to 127.0.0.1." when it is bound
+    to another address. <port> is the short form as written, or "target <target>" for the long form.
+    """
+    problems: list[str] = []
+    for port in ports:
+        host = published_host(port)
+        if host in LOOPBACK:
+            continue
+        label = f"target {port['target']}" if isinstance(port, dict) else str(port)
+        where = "every network this computer is on" if host is None else host
+        problems.append(f"{service}: port {label} is published on {where}; bind it to 127.0.0.1.")
+    return problems
+
+
+def environment_problems(service: str, environment: dict[str, Any] | list[str]) -> list[str]:
+    """One line per secret written into the file, in order:
+
+    "<service>: <NAME> is written in the Compose file; use ${<NAME>} and keep the value out of the file."
+
+    A secret is a setting whose name ends in a word of SECRET_WORDS (its last part after `_`, in any case) and whose
+    value is written in the file. The mapping form is NAME: value; the list form is "NAME=value", or "NAME" alone,
+    which takes the value from the shell and writes none. A value that starts with `${` is a reference, filled in from
+    the shell when Compose runs, and an empty or missing value (NAME: with nothing after it) writes nothing.
+    """
+    if isinstance(environment, dict):
+        pairs = [(str(name), environment[name]) for name in environment]
+    else:
+        pairs = [(item.partition("=")[0], item.partition("=")[2] if "=" in item else None) for item in environment]
+    problems: list[str] = []
+    for name, value in pairs:
+        written = value is not None and str(value) != "" and not str(value).startswith("${")
+        if written and name.upper().split("_")[-1] in SECRET_WORDS:
+            problems.append(
+                f"{service}: {name} is written in the Compose file; use ${{{name}}} and keep the value out of the file."
+            )
+    return problems
+
+
+def compose_problems(compose: dict[str, Any]) -> list[str]:
+    """Everything wrong with a Compose file, service by service in the file's order. Empty means none.
+
+    For each service, in this order:
+    1. Its image, when it names one, has no tag or the tag `latest` (the tag is after the last `:` of the last part
+       after `/`): "<service>: image <image> is not pinned to a version."
+    2. port_problems for its `ports`.
+    3. environment_problems for its `environment`.
+    4. For each service it depends on, in order, whose condition is not service_healthy:
+       "<service> waits for <dependency> with <condition>, not until it is ready: use condition: service_healthy."
+       The list form (`depends_on: [db]`) and a mapping with no `condition` mean service_started, Compose's
+       default. A dependency it waits for that has no `healthcheck`:
+       "<dependency> has no healthcheck, so <service> waits for it for ever."
+    """
+    problems: list[str] = []
+    services: dict[str, Any] = compose.get("services") or {}
+    for name, service in services.items():
+        image = service.get("image")
+        if image is not None:
+            _, colon, tag = str(image).split("/")[-1].rpartition(":")
+            if not colon or tag == "latest":
+                problems.append(f"{name}: image {image} is not pinned to a version.")
+        problems += port_problems(name, service.get("ports") or [])
+        problems += environment_problems(name, service.get("environment") or {})
+        depends = service.get("depends_on") or []
+        conditions = (
+            {str(dep): (depends[dep] or {}).get("condition", "service_started") for dep in depends}
+            if isinstance(depends, dict)
+            else dict.fromkeys(map(str, depends), "service_started")
+        )
+        for dependency, condition in conditions.items():
+            if condition != "service_healthy":
+                problems.append(
+                    f"{name} waits for {dependency} with {condition}, not until it is ready: "
+                    "use condition: service_healthy."
+                )
+            elif "healthcheck" not in (services.get(dependency) or {}):
+                problems.append(f"{dependency} has no healthcheck, so {name} waits for it for ever.")
+    return problems
+
+
+if __name__ == "__main__":
+    for file in ("compose-pilot.yml", "compose.yml"):
+        print(f"{file}:")
+        for line in compose_problems(load_compose(file)) or ["No problems found."]:
+            print(" ", line)

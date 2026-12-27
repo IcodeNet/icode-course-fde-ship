@@ -18,11 +18,16 @@ export const MIN_PYTHON = [3, 12];
 // into course/.venv, so the learner installs nothing else by hand.
 export const TOOLS = ["uv", "ruff", "mypy"];
 // The libraries that the lessons import, by package name and by the name Python imports them as: Pydantic (the shape
-// of settings and records) and packaging (version numbers compared as numbers). Each module adds the
+// of settings and records), packaging (version numbers compared as numbers), pydantic-settings (settings read
+// from the environment), FastAPI and httpx (the service and its tests in memory) and PyYAML (Compose files). Each module adds the
 // libraries it uses when it is written, and the doctor imports each.
 export const LIBRARIES = {
   pydantic: "pydantic",
   packaging: "packaging",
+  "pydantic-settings": "pydantic_settings",
+  fastapi: "fastapi",
+  httpx: "httpx",
+  pyyaml: "yaml",
 };
 // Ollama is optional: no test needs it. It runs a free model on this computer for a learner who wants to try a real
 // one in the capstone's intake extraction, and `npm run local-model` prepares it. 11434 is Ollama's own default port.

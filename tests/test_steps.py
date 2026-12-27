@@ -76,6 +76,11 @@ def test_problem_and_solution_share_their_tests_and_given_files(step):
 LEARNER_FUNCTIONS = {
     "01": ["instructions", "is_pinned", "excludes_env", "dockerfile_problems"],
     "02": ["is_placeholder", "find_secrets", "review"],
+    "10": ["render_dockerfile", "render_dockerignore", "image_problems"],
+    "12": ["setting_errors", "rule_problems", "startup"],
+    "14": ["readiness", "make_app", "drain"],
+    "16": ["flaws", "waiver_problems", "gate", "watch_list", "licences_to_review"],
+    "18": ["published_host", "port_problems", "environment_problems", "compose_problems"],
 }
 
 
@@ -200,3 +205,12 @@ def test_the_offline_guard_refuses_a_connection_to_another_computer():
         connection.connect_ex(("192.0.2.1", 443))
     with pytest.raises(RuntimeError, match="must run offline"):
         socket.getaddrinfo("pydantic.dev", 443)
+
+
+def test_step_1_1s_review_is_step_0_1s_solution_unchanged():
+    # Step 1.1 checks its Dockerfile with step 0.1's review, given as review.py. The two must not drift apart.
+    review = functions(EXERCISES / "10" / "solution" / "review.py")
+    solution = functions(EXERCISES / "01" / "solution" / "main.py")
+    assert set(review) == set(solution)
+    for name, node in review.items():
+        assert ast.dump(node) == ast.dump(solution[name]), name

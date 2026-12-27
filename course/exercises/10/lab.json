@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "An image the IT team accepts",
+  "description": "A two-stage Dockerfile for the intake service with its base pinned by digest, pip left out of the final stage, a user that is not root and a .dockerignore, checked by step 0.1's review; then the built image read from docker image inspect: its size, its user, its environment and its port.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement render_dockerfile, render_dockerignore and image_problems in main.py, then run the tests."
+}

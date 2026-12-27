@@ -1,0 +1,37 @@
+{
+  "_about": "Invented: the output of `docker image inspect acme-law/intake:1.0.0` for the image this step's Dockerfile builds, in the shape Docker prints, cut to the fields this step reads. Every id and size is made up.",
+  "images": [
+    {
+      "Id": "sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "RepoTags": [
+        "acme-law/intake:1.0.0"
+      ],
+      "Os": "linux",
+      "Architecture": "amd64",
+      "Size": 187402240,
+      "Config": {
+        "User": "10001",
+        "Env": [
+          "PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "PYTHON_VERSION=3.12.13",
+          "PYTHONPATH=/app/packages",
+          "PYTHONUNBUFFERED=1"
+        ],
+        "ExposedPorts": {
+          "8000/tcp": {}
+        },
+        "Cmd": [
+          "python",
+          "-m",
+          "uvicorn",
+          "intake.app:app",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "8000"
+        ],
+        "WorkingDir": "/app"
+      }
+    }
+  ]
+}

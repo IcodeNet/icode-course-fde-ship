@@ -1,0 +1,64 @@
+{
+  "_about": "Invented: a CycloneDX SBOM for acme-law/intake:1.0.0, in the shape CycloneDX JSON uses, cut to the fields this step reads. The licences are as recorded for these packages' names, and the versions are made up.",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "components": [
+    {
+      "name": "fastapi",
+      "version": "0.168.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "name": "httpx",
+      "version": "0.29.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "name": "acme-pdf-tools",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Acme Commercial Licence"
+          }
+        }
+      ]
+    },
+    {
+      "name": "acme-dual",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "expression": "GPL-3.0-only OR MIT"
+        }
+      ]
+    },
+    {
+      "name": "acme-copyleft",
+      "version": "0.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "AGPL-3.0-only"
+          }
+        }
+      ]
+    },
+    {
+      "name": "acme-unknown",
+      "version": "0.0.9"
+    }
+  ]
+}

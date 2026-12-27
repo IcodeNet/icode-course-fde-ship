@@ -1,0 +1,32 @@
+{
+  "_about": "Invented: the output of `docker image inspect acme-law/intake:pilot` for the pilot's image, in the shape Docker prints, cut to the fields this step reads. Every id, value and size is made up.",
+  "images": [
+    {
+      "Id": "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "RepoTags": [
+        "acme-law/intake:pilot"
+      ],
+      "Os": "linux",
+      "Architecture": "amd64",
+      "Size": 1184213504,
+      "Config": {
+        "User": "",
+        "Env": [
+          "PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "PYTHON_VERSION=3.13.11",
+          "MODEL_API_KEY=acme-pilot-not-a-real-key",
+          "PORT=8000"
+        ],
+        "Cmd": [
+          "uvicorn",
+          "intake.app:app",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "8000"
+        ],
+        "WorkingDir": "/app"
+      }
+    }
+  ]
+}
