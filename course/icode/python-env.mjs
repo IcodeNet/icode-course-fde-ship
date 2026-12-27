@@ -76,6 +76,20 @@ export function findPython(candidates = [process.env.PYTHON, "python3", "python"
   return null;
 }
 
+/**
+ * Runs icode/lock_check.py with the environment's Python: are the packages requirements.lock pins installed, at those
+ * versions, and does \`pip check\` pass? pip checks the hashes of what it downloads, but trusts a package that is
+ * already installed at the pinned version; this check covers versions, not the files already installed (see
+ * lock_check.py). Returns { ok, failures, notes }: the lines that fail the check, and the "note" lines that do not.
+ */
+export function lockCheck(python = venvPython(), lock = join(repoRoot, "requirements.lock")) {
+  const result = run(python, [join(here, "lock_check.py"), lock]);
+  const lines = (result.stdout ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+  const failures = lines.filter((line) => line !== "ok" && !line.startsWith("note  "));
+  if (result.status !== 0 && !failures.length) failures.push((result.stderr || `lock_check.py stopped with exit status ${result.status}`).trim());
+  return { ok: result.status === 0, failures, notes: lines.filter((line) => line.startsWith("note  ")).map((line) => line.slice(6)) };
+}
+
 function setup() {
   const found = findPython();
   if (!found) {
@@ -107,6 +121,14 @@ function setup() {
     console.error("Installing the Python packages failed. Check your network connection and run `npm run setup` again.");
     return 1;
   }
+  // pip leaves a package that is already installed at the pinned version as it is, so the result is checked as well.
+  const lock = lockCheck(python);
+  if (!lock.ok) {
+    console.error("The packages in course/.venv do not match requirements.lock:");
+    for (const line of lock.failures) console.error("  " + line);
+    console.error("Delete the course/.venv folder, then run `npm run setup` again to install them all from requirements.lock.");
+    return 1;
+  }
   console.log(`Python environment ready, with ${TOOLS.join(", ")} in course/.venv. The tests need no network and no API key.`);
   console.log("To try a real model for free on this computer later, run `npm run local-model`: it checks Ollama and downloads " + DEFAULT_MODEL + ".");
   return 0;
@@ -136,6 +158,18 @@ async function doctor() {
     console.error("FAIL  The course packages are not installed. Run `npm run setup`.");
     failed = true;
   }
+  // The versions are checked against requirements.lock. The files of packages already installed are not checked
+  // again (pip keeps no copy to compare with), and the doctor says so.
+  const lock = lockCheck(python);
+  if (lock.ok) {
+    console.log("ok    The installed packages are the versions requirements.lock pins, and `pip check` passes");
+    console.log("note  pip checks a package's fingerprint (its hash in requirements.lock) only when it downloads it, so packages already installed are not checked that way again. To reinstall them all from requirements.lock, delete course/.venv and run `npm run setup`.");
+  } else {
+    console.error("FAIL  The packages in course/.venv do not match requirements.lock. Delete course/.venv and run `npm run setup`:");
+    for (const line of lock.failures) console.error("      " + line);
+    failed = true;
+  }
+  for (const line of lock.notes) console.log("note  " + line);
   for (const tool of TOOLS) {
     const result = run(join(venvBin(), process.platform === "win32" ? `${tool}.exe` : tool), ["--version"]);
     if (result.status === 0) console.log(`ok    ${result.stdout.trim()} (course/.venv)`);

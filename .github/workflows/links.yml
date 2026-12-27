@@ -48,7 +48,12 @@ jobs:
           files=$(git diff --name-only --diff-filter=AMR "origin/$BASE_REF...HEAD" -- '*.md' | paste -sd, -)
           echo "Changed markdown: ${files:-none}"
           if [ -z "$files" ]; then echo "No changed markdown files."; exit 0; fi
-          node scripts/check-links.mjs --files "$files" --report links-changed.json
+          # A file this pull request adds is not on GitHub's main yet, so its own tracked files count as found (local), but
+          # only for a pull request into main: merging one into another branch does not put the file on main, so there
+          # every link is fetched as usual.
+          local=""
+          if [ "$BASE_REF" = "main" ]; then local="--local-same-repo"; fi
+          node scripts/check-links.mjs --files "$files" $local --report links-changed.json
       - name: Full sweep when the checker itself changes (informational)
         if: always()
         continue-on-error: true

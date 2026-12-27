@@ -5,7 +5,7 @@
 // model when it is missing. When Ollama is not installed it prints the download link and the install command, and
 // stops: running an installer is the learner's decision. The lessons' tests never need any of this.
 //
-// It passes Ollama an environment without provider keys and tokens (ANTHROPIC_API_KEY, OPENAI_API_KEY and the like).
+// It passes Ollama only the variables it needs (ollamaEnv), so no provider key or other token reaches it.
 //
 // Exit codes: 0 ready, 1 failed, 2 Ollama is not installed.
 import { spawn, spawnSync } from "node:child_process";
@@ -42,10 +42,27 @@ export function installHelp(platform = process.platform) {
   ].join("\n");
 }
 
-/** A copy of `env` without provider keys and tokens: Ollama runs on this computer and needs none of them. */
-export function withoutProviderKeys(env = process.env) {
-  const secret = /^(ANTHROPIC|OPENAI|AZURE_OPENAI|GEMINI|GOOGLE_API|MISTRAL|COHERE|GROQ|HF|HUGGINGFACE|AWS)_|_(API_KEY|API_TOKEN|AUTH_TOKEN|ACCESS_TOKEN|SESSION_TOKEN|SECRET|SECRET_KEY|SECRET_ACCESS_KEY|ACCESS_KEY_ID)$/;
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !secret.test(name)));
+/**
+ * The variables Ollama is given. An allow-list: only what Ollama needs to find its programs, its home folder and its
+ * models, a temporary folder, Windows' own folder, Ollama's settings (OLLAMA_*), the proxy settings, the certificates
+ * a proxy may need (SSL_CERT_FILE, SSL_CERT_DIR: the server does the downloads), where its graphics-card libraries
+ * are (LD_LIBRARY_PATH on Linux, which Ollama's install uses for CUDA and ROCm, and DYLD_LIBRARY_PATH on macOS), and
+ * which graphics cards it may use (CUDA_VISIBLE_DEVICES and the like). Everything else stays out, so no key or token reaches it, whatever its name
+ * (ANTHROPIC_API_KEY, GITHUB_TOKEN). The server keeps running in the background with what it was given.
+ */
+const OLLAMA_NEEDS =
+  /^(PATH|HOME|USERPROFILE|TMP|TEMP|TMPDIR|OLLAMA_[A-Z0-9_]+|(HTTP|HTTPS|ALL|NO)_PROXY|(http|https|all|no)_proxy|SSL_CERT_FILE|SSL_CERT_DIR|LD_LIBRARY_PATH|DYLD_LIBRARY_PATH|CUDA_VISIBLE_DEVICES|ROCR_VISIBLE_DEVICES|HIP_VISIBLE_DEVICES|GPU_DEVICE_ORDINAL|GGML_VK_VISIBLE_DEVICES|HSA_OVERRIDE_GFX_VERSION)$/;
+// A credential is never passed, even under an OLLAMA_ name: OLLAMA_API_KEY signs a client in to ollama.com, and a
+// server started here would keep it until it stops.
+const CREDENTIAL = /KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH/i;
+// Windows reads environment names in any case (Path, PATH and path are one variable), so there the names are matched
+// in any case too, and Windows' own folder (SystemRoot), which its programs need to start, is passed as well.
+const OLLAMA_NEEDS_ON_WINDOWS = new RegExp(OLLAMA_NEEDS.source.replace("^(", "^(SYSTEMROOT|"), "i");
+
+/** A copy of `env` with only the variables in OLLAMA_NEEDS (OLLAMA_NEEDS_ON_WINDOWS on Windows). */
+export function ollamaEnv(env = process.env, platform = process.platform) {
+  const needed = platform === "win32" ? OLLAMA_NEEDS_ON_WINDOWS : OLLAMA_NEEDS;
+  return Object.fromEntries(Object.entries(env).filter(([name]) => needed.test(name) && !CREDENTIAL.test(name)));
 }
 
 /** The names of the downloaded models, or null when the server does not answer. */
@@ -59,12 +76,29 @@ export async function listModels(fetchImpl = fetch, timeoutMs = 3000) {
   }
 }
 
-/** Is `model` among `names`? A name without a tag means ":latest". */
-export function hasModel(names, model) {
-  return names.includes(model.includes(":") ? model : `${model}:latest`);
+/**
+ * The one name Ollama gives a model. A name without a tag means ":latest", and Ollama's own registry
+ * (registry.ollama.ai) and its "library" folder are left out, so "library/llama3.2" and "llama3.2:latest" are the same
+ * model. The tag is kept as it is: it names the size or variant, so "llama3.2:1b" stays a different model.
+ */
+export function canonicalModel(name) {
+  const text = String(name).trim();
+  // The tag follows the last ":" after the last "/" (a ":" before it would be a registry's port).
+  const colon = text.lastIndexOf(":");
+  const [path, tag] = colon > text.lastIndexOf("/") ? [text.slice(0, colon), text.slice(colon + 1)] : [text, "latest"];
+  const parts = path.split("/");
+  if (parts.length === 3 && parts[0] === "registry.ollama.ai") parts.shift();
+  if (parts.length === 2 && parts[0] === "library") parts.shift();
+  return `${parts.join("/")}:${tag}`;
 }
 
-function startServer(launch, env) {
+/** Is `model` among `names`, once both are written the one way canonicalModel writes them? */
+export function hasModel(names, model) {
+  const wanted = canonicalModel(model);
+  return names.some((name) => canonicalModel(name) === wanted);
+}
+
+function startServer(launch, env, platform) {
   // The log goes into a new folder of this process's own, so an existing file or folder of that name cannot stop it.
   let log, out;
   try {
@@ -74,15 +108,15 @@ function startServer(launch, env) {
     return { problem };
   }
   // This computer only, whatever OLLAMA_HOST says.
-  const child = launch("ollama", ["serve"], { detached: true, windowsHide: true, stdio: ["ignore", out, out], env: { ...withoutProviderKeys(env), OLLAMA_HOST: new URL(OLLAMA_URL).host } });
+  const child = launch("ollama", ["serve"], { detached: true, windowsHide: true, stdio: ["ignore", out, out], env: { ...ollamaEnv(env, platform), OLLAMA_HOST: new URL(OLLAMA_URL).host } });
   child.on?.("error", () => {});
   child.unref?.();
   return { log, child };
 }
 
-function pull(model, launch, env) {
+function pull(model, launch, env, platform) {
   return new Promise((done) => {
-    const child = launch("ollama", ["pull", model], { stdio: "inherit", env: { ...withoutProviderKeys(env), OLLAMA_HOST: new URL(OLLAMA_URL).host } });
+    const child = launch("ollama", ["pull", model], { stdio: "inherit", env: { ...ollamaEnv(env, platform), OLLAMA_HOST: new URL(OLLAMA_URL).host } });
     child.on("error", () => done(1));
     child.on("close", (code) => done(code ?? 1));
   });
@@ -108,7 +142,7 @@ export async function main({
   let started = false;
   let models = await listModels(fetchImpl);
   if (models === null) {
-    const version = run("ollama", ["--version"], { encoding: "utf8", windowsHide: true, env: withoutProviderKeys(env) });
+    const version = run("ollama", ["--version"], { encoding: "utf8", windowsHide: true, env: ollamaEnv(env, platform) });
     if (version.error?.code === "ENOENT") {
       error(installHelp(platform));
       return EXIT.notInstalled;
@@ -118,7 +152,7 @@ export async function main({
       return EXIT.failed;
     }
     log("Ollama is installed and not running. Starting it in the background ...");
-    const server = startServer(launch, env);
+    const server = startServer(launch, env, platform);
     if (server.problem) {
       error(`Could not make a log file for Ollama in ${tmpdir()}: ${server.problem.message}. Run \`ollama serve\` in another terminal, then run this again.`);
       return EXIT.failed;
@@ -137,7 +171,7 @@ export async function main({
   log(`ok    Ollama is running${started ? ". It keeps running in the background until you restart the computer" : ""}`);
   if (!hasModel(models, model)) {
     log(`Downloading ${model}${model === DEFAULT_MODEL ? " (about 2 GB, once)" : ""} ...`);
-    if ((await pull(model, launch, env)) !== 0) {
+    if ((await pull(model, launch, env, platform)) !== 0) {
       error(`The download of ${model} failed. Check your network connection, your free disk space and the name at https://ollama.com/library, then run this again.`);
       return EXIT.failed;
     }
