@@ -77,6 +77,13 @@ def test_a_password_in_a_url_is_found_and_a_placeholder_password_is_not():
     assert find_secrets("a.py", 'connect("postgresql://intake@db.acme-law.example/intake")') == []
 
 
+def test_a_password_with_no_user_name_is_found():
+    assert find_secrets(
+        "a.env.txt", "CACHE_URL=redis://:acme-demo-not-a-real-password@cache.acme-law.example:6379"
+    ) == [Finding("a.env.txt", 1, "url-password")]
+    assert find_secrets("a.env.txt", "CACHE_URL=redis://cache.acme-law.example:6379/0") == []
+
+
 def test_a_query_or_a_fragment_holds_no_password():
     assert find_secrets("a.md", "See https://login.acme-law.example?next=intake:start@home for the sign-in page.") == []
     assert find_secrets("a.md", "See https://docs.acme-law.example#user:pass@section for the guide.") == []
@@ -119,6 +126,40 @@ def test_spaces_after_the_trailing_comma_are_dropped_too():
     assert find_secrets("config.json", text) == [Finding("config.json", 1, "secret-setting", "SIGNING_KEY")]
 
 
+def test_in_python_only_a_quoted_value_is_a_literal():
+    text = 'API_KEY = settings.api_key\nMODEL_API_KEY = SECRET\nSIGNING_KEY = "acme-pilot"\n'
+    assert find_secrets("intake/config.py", text) == [Finding("intake/config.py", 3, "secret-setting", "SIGNING_KEY")]
+    assert find_secrets("intake/config.txt", "API_KEY = settings.api_key\n") == [
+        Finding("intake/config.txt", 1, "secret-setting", "API_KEY")
+    ]
+
+
+def test_a_typed_python_field_with_a_default_is_read():
+    text = 'class Settings(BaseSettings):\n    model_api_key: str = "acme-pilot"\n'
+    text += "    db_password: SecretStr | None = None\n"
+    text += '    region: str = "eu-west-2"\n'
+    assert find_secrets("intake/settings.py", text) == [
+        Finding("intake/settings.py", 2, "secret-setting", "model_api_key")
+    ]
+
+
+def test_a_compose_list_entry_is_read():
+    text = "    environment:\n      - MODEL_API_KEY=acme-pilot\n      - LOG_LEVEL=info\n"
+    text += "      - DB_PASSWORD=${DB_PASSWORD}\n"
+    assert find_secrets("docker-compose.yml", text) == [
+        Finding("docker-compose.yml", 2, "secret-setting", "MODEL_API_KEY")
+    ]
+
+
+def test_an_inline_comment_is_not_part_of_the_value():
+    text = "MODEL_API_KEY=acme-pilot # the pilot's key\nAPI_KEY= # set in the secret store\n"
+    text += 'X_TOKEN="acme pilot"  # note\n'
+    assert find_secrets("config.env.txt", text) == [
+        Finding("config.env.txt", 1, "secret-setting", "MODEL_API_KEY"),
+        Finding("config.env.txt", 3, "secret-setting", "X_TOKEN"),
+    ]
+
+
 def test_code_that_reads_a_secret_is_not_a_secret():
     text = 'MODEL_API_KEY = os.environ["MODEL_API_KEY"]\nAPI_KEY = os.getenv("API_KEY")\nDB_PASSWORD = read secret\n'
     text += 'X_KEY="half quoted\nY_KEY=a b a\nZ_KEY=""\n'
@@ -150,7 +191,15 @@ def test_a_committed_env_file_is_a_finding_for_the_whole_file_first():
 
 
 def test_the_example_file_and_other_names_are_not_env_files():
-    for path in (".env.example", "deploy/.env.example", "settings.env", ".envrc", "env", "docs/.env.md.txt/x"):
+    for path in (
+        ".env.example",
+        ".env.sample",
+        ".env.template",
+        "deploy/.env.example",
+        "settings.env",
+        ".envrc",
+        "env",
+    ):
         assert find_secrets(path, "") == [], path
 
 

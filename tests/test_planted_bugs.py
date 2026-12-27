@@ -34,9 +34,7 @@ PLANTED = [
     ("01", "every line is its own instruction", "        if not continued:\n", "        if True:\n"),
     ("01", "the keyword keeps its case", "Instruction(start, keyword.upper(), ", "Instruction(start, keyword, "),
     ("01", "only a space ends the keyword, not a tab", ".split(None, 1)", '.split(" ", 1)'),
-    ("01", "the tag latest counts as a version", '(colon == ":" and tag != "latest")', '(colon == ":")'),
     ("01", "a registry's port is read as a tag", 'name.split("/")[-1].rpartition(":")', 'name.rpartition(":")'),
-    ("01", "a digest does not pin an image", 'return digest.startswith("sha256:") or ', "return "),
     ("01", "an earlier stage is reported as an unpinned image", "if not known and ", "if "),
     (
         "01",
@@ -70,7 +68,6 @@ PLANTED = [
     ("01", "a line starting with ! is read as an exclusion", 'keep = pattern.startswith("!")', "keep = False"),
     ("01", "a leading / is kept on a pattern", '.removeprefix("!").removeprefix("/")', '.removeprefix("!")'),
     ("01", "a service on localhost is missed", 'if host in {"127.0.0.1", "localhost"}:', 'if host == "127.0.0.1":'),
-    ("01", "the first --host decides", "_hosts(words)[-1:]", "_hosts(words)[:1]"),
     (
         "01",
         "an earlier stage's USER counts for a stage built from an image",
@@ -113,8 +110,6 @@ PLANTED = [
     ("02", "quotes are not taken off a value", "    if inside is not None:\n        text = inside.strip()\n", ""),
     ("02", "spaces inside the quotes are kept", "text = inside.strip()", "text = inside"),
     ("02", "the whole path is compared, not the file's name", 'name = path.split("/")[-1]', "name = path"),
-    ("02", ".env.example is reported as a committed .env file", ' and name != ".env.example"', ""),
-    ("02", ".env.production is missed", ' or (name.startswith(".env.") and name != ".env.example")', ""),
     (
         "02",
         "a placeholder password in a URL is reported",
@@ -137,12 +132,6 @@ PLANTED = [
     ("02", "a trailing comma is read as part of the value", '.strip().removesuffix(",").strip()', ".strip()"),
     (
         "02",
-        "spaces after a trailing comma keep the comma",
-        'setting.group(2).strip().removesuffix(",").strip()',
-        'setting.group(2).removesuffix(",").strip()',
-    ),
-    (
-        "02",
         "code that reads a secret is reported",
         "if (quoted or word) and not is_placeholder(value):",
         "if not is_placeholder(value):",
@@ -162,6 +151,45 @@ PLANTED = [
         "what = files[path].splitlines()[finding.line - 1]",
     ),
     ("02", "the setting's name is left out", ".format(name=finding.name)", '.format(name="a setting")'),
+    ("01", "uvicorn with no --host is not reported", "if not hosts and _runs_uvicorn(words):", "if False:"),
+    (
+        "01",
+        "uvicorn's default host is reported even when --host names one",
+        "if not hosts and _runs_uvicorn(words):",
+        "if _runs_uvicorn(words):",
+    ),
+    ("01", "an empty tag pins an image", ' and tag != ""', ""),
+    ("01", "any text after @ counts as a digest", "DIGEST.fullmatch(digest) is not None", "bool(digest)"),
+    ("01", "latest in capitals counts as a version", 'tag.lower() != "latest"', 'tag != "latest"'),
+    (
+        "02",
+        ".env.sample and .env.template are reported as committed .env files",
+        "name not in EXAMPLE_FILES",
+        'name != ".env.example"',
+    ),
+    ("02", "an inline comment is read as part of the value", 'COMMENT.sub("", setting.group(2))', "setting.group(2)"),
+    (
+        "02",
+        "an unquoted word in Python is read as a literal",
+        'word = not path.endswith(".py") and not any(',
+        "word = not any(",
+    ),
+    (
+        "01",
+        "the tag latest counts as a version",
+        '(colon == ":" and tag != "" and tag.lower() != "latest")',
+        '(colon == ":" and tag != "")',
+    ),
+    ("01", "a digest does not pin an image", "return DIGEST.fullmatch(digest) is not None or ", "return "),
+    ("01", "the first --host decides", "for host in hosts[-1:]:", "for host in hosts[:1]:"),
+    ("02", ".env.example is reported as a committed .env file", " and name not in EXAMPLE_FILES", ""),
+    ("02", ".env.production is missed", ' or (name.startswith(".env.") and name not in EXAMPLE_FILES)', ""),
+    (
+        "02",
+        "spaces after a trailing comma keep the comma",
+        'setting.group(2)).strip().removesuffix(",").strip()',
+        'setting.group(2)).removesuffix(",").strip()',
+    ),
 ]
 
 

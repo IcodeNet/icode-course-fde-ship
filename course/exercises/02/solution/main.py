@@ -13,16 +13,28 @@ HERE = Path(__file__).parent
 # A setting whose name ends in one of these words holds a secret, as in step 0.1.
 SECRET_WORDS = frozenset({"KEY", "TOKEN", "SECRET", "PASSWORD"})
 
-# An AWS access key ID: AKIA (a long-lived key) or ASIA (a temporary one), then 16 capital letters or digits.
+# An AWS access key ID: AKIA (a long-lived key) or ASIA (a temporary one), then 16 capital letters or digits. The ID is
+# the public half of a key, not the secret itself, but it shows that a key exists and where it was shared.
 AWS_KEY_ID = re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b")
 
-# A URL with a user name and a password before the host, as in scheme://user:password@host. Group 1 is the password.
-# Neither may hold `?` or `#`, where a URL's query and fragment start, so `https://host?next=a:b@c` holds no password.
-URL_PASSWORD = re.compile(r"[a-z][a-z0-9+.-]*://[^\s/:@?#]+:([^\s/@?#]+)@")
+# A URL with a password before the host, as in scheme://user:password@host, or scheme://:password@host with no user
+# name. Group 1 is the password. Neither part may hold `?` or `#`, where a URL's query and fragment start, so
+# `https://host?next=a:b@c` holds no password.
+URL_PASSWORD = re.compile(r"[a-z][a-z0-9+.-]*://[^\s/:@?#]*:([^\s/@?#]+)@")
 
-# A setting on one line, in the forms .env files, YAML and Python use: NAME=value, export NAME=value, NAME: value,
-# NAME = value and "NAME": value. Group 1 is the name and group 2 everything after the = or the :.
-SETTING = re.compile(r"""^\s*(?:export\s+)?["']?([A-Za-z_][A-Za-z0-9_]*)["']?\s*[:=]\s*(.*)$""")
+# A setting on one line, in the forms .env files, YAML, Compose and Python use: NAME=value, export NAME=value,
+# NAME: value, - NAME=value (a Compose list), NAME = value, "NAME": value, and a typed Python field such as
+# name: str = value. Group 1 is the name and group 2 everything after the = or the :.
+SETTING = re.compile(
+    r"""^\s*(?:-\s+)?(?:export\s+)?["']?([A-Za-z_][A-Za-z0-9_]*)["']?"""
+    r"""\s*(?::\s*[A-Za-z_][\w.\[\], |]*?\s*=|[:=])\s*(.*)$"""
+)
+
+# An inline comment at the end of a value: a space, then `#` and the rest of the line.
+COMMENT = re.compile(r"\s+#.*$")
+
+# The names of files that list settings with placeholders, and belong in a repository: never a committed .env file.
+EXAMPLE_FILES = frozenset({".env.example", ".env.sample", ".env.template"})
 
 # A value in one pair of matching quotes, "..." or '...'. Group 2 is the text inside them.
 QUOTED = re.compile(r"""(["'])(.*)\1""", re.DOTALL)
@@ -80,7 +92,8 @@ def find_secrets(path: str, text: str) -> list[Finding]:
     """Every secret in one file, in order.
 
     First, for the file as a whole (line 0): rule "env-file" when the file's own name (the last part of `path`) is
-    `.env` or starts with `.env.`, except `.env.example`, which holds placeholders and belongs in the repository.
+    `.env` or starts with `.env.`, except the names in EXAMPLE_FILES, which hold placeholders and belong in the
+    repository.
 
     Then line by line, counting from 1, and on each line in this order:
 
@@ -88,13 +101,15 @@ def find_secrets(path: str, text: str) -> list[Finding]:
     2. "url-password": the line holds a URL with a password (URL_PASSWORD) that is not a placeholder, once per line.
     3. "secret-setting", with `name`: the line is a setting (SETTING) whose name ends in a word of SECRET_WORDS (its
        last part after `_`, in any case) and whose value is a literal secret. The value is what SETTING's group 2
-       holds, without the spaces at either end, then without a `,` at its end, then without spaces again. It is a
-       literal when it is a quoted string ("..." or '...') or a single word with no space, `(`, `)`, `[` or `]` in
-       it, and not a placeholder. So `os.environ["MODEL_API_KEY"]` is code that reads a secret, not a secret.
+       holds, without an inline comment (COMMENT), then without the spaces at either end, then without a `,` at its
+       end, then without spaces again. It is a literal when it is a quoted string ("..." or '...'), or, outside a
+       Python file (a path ending in `.py`), a single word with no space, `(`, `)`, `[` or `]` in it; and it is not a
+       placeholder. So `os.environ["MODEL_API_KEY"]` and, in Python, `settings.api_key` are code that reads a
+       secret, not a secret.
     """
     findings: list[Finding] = []
     name = path.split("/")[-1]
-    if name == ".env" or (name.startswith(".env.") and name != ".env.example"):
+    if name == ".env" or (name.startswith(".env.") and name not in EXAMPLE_FILES):
         findings.append(Finding(path, 0, "env-file"))
     for number, line in enumerate(text.splitlines(), start=1):
         if AWS_KEY_ID.search(line):
@@ -104,9 +119,9 @@ def find_secrets(path: str, text: str) -> list[Finding]:
         setting = SETTING.match(line)
         if setting is None or setting.group(1).upper().split("_")[-1] not in SECRET_WORDS:
             continue
-        value = setting.group(2).strip().removesuffix(",").strip()
+        value = COMMENT.sub("", setting.group(2)).strip().removesuffix(",").strip()
         quoted = unquoted(value) is not None
-        word = not any(character in value for character in " ()[]")
+        word = not path.endswith(".py") and not any(character in value for character in " ()[]")
         if (quoted or word) and not is_placeholder(value):
             findings.append(Finding(path, number, "secret-setting", setting.group(1)))
     return findings

@@ -10,7 +10,7 @@ from main import (
     is_pinned,
 )
 
-ROOT = "the service runs as root: add a USER that is not root to the final stage."
+ROOT = "the service may run as root: add a USER that is not root to the final stage."
 
 # A Dockerfile with nothing wrong: a pinned base image, no secrets, .env kept out, every address, and a user.
 GOOD = """\
@@ -79,6 +79,10 @@ def test_a_lone_backslash_at_the_end_is_no_instruction():
     assert instructions("FROM scratch\n\\") == [Instruction(1, "FROM", "scratch")]
 
 
+def test_spaces_after_a_continuing_backslash_still_continue_the_line():
+    assert instructions("ENV A=1 \\   \n    B=2\n") == [Instruction(1, "ENV", "A=1 B=2")]
+
+
 def test_spaces_around_the_arguments_are_dropped():
     assert instructions("  WORKDIR    /app   \n") == [Instruction(1, "WORKDIR", "/app")]
 
@@ -121,6 +125,16 @@ def test_a_digest_pins_an_image_even_with_latest():
 
 def test_a_stray_at_sign_is_not_a_digest():
     assert not is_pinned("python:latest@")
+
+
+def test_an_empty_tag_or_a_malformed_digest_does_not_pin_an_image():
+    assert not is_pinned("python:")
+    assert not is_pinned("python@sha256:")
+    assert not is_pinned("python@sha256:" + "0" * 63)
+    assert not is_pinned("python@sha256:" + "G" * 64)
+    assert not is_pinned("python@md5:" + "0" * 64)
+    assert not is_pinned("python:Latest")
+    assert not is_pinned("python:LATEST")
 
 
 def test_a_registry_port_is_not_a_tag():
@@ -251,6 +265,15 @@ def test_flags_before_the_json_form_still_read_it_as_json():
     assert dockerfile_problems(text, IGNORE_ENV) == ["line 1: the base image python:latest is not pinned to a version."]
 
 
+def test_an_unmatched_quote_does_not_stop_the_review():
+    text = GOOD.replace("WORKDIR /app\n", "WORKDIR /app\nCOPY it's-notes.txt .\n")
+    assert dockerfile_problems(text, IGNORE_ENV) == []
+    text = GOOD + "ENTRYPOINT echo it's ready && uvicorn intake.app:app --host 127.0.0.1\n"
+    assert dockerfile_problems(text, IGNORE_ENV) == [
+        "line 7: the service listens on 127.0.0.1, so nothing outside the container can reach it."
+    ]
+
+
 def test_copying_named_files_or_into_a_folder_called_dot_is_fine():
     text = GOOD.replace("COPY . .", "COPY requirements.txt intake/ .")
     assert dockerfile_problems(text, None) == []
@@ -277,9 +300,30 @@ def test_the_last_host_option_decides():
     ]
 
 
+DEFAULT_HOST = (
+    "uvicorn listens on 127.0.0.1 unless --host says otherwise, so nothing outside the container can reach it."
+)
+
+
 def test_a_host_option_with_no_value_names_no_host():
     text = GOOD.replace('"--port", "8000"', '"--host"').replace('"--host", "0.0.0.0", ', "")
+    assert dockerfile_problems(text, IGNORE_ENV) == [f"line 6: {DEFAULT_HOST}"]
+
+
+def test_uvicorn_with_no_host_listens_on_its_default():
+    text = GOOD.replace('"--host", "0.0.0.0", ', "")
+    assert dockerfile_problems(text, IGNORE_ENV) == [f"line 6: {DEFAULT_HOST}"]
+    text = GOOD.replace('CMD ["uvicorn", "intake.app:app", "--host", "0.0.0.0", "--port", "8000"]', "")
+    text += "ENTRYPOINT /app/.venv/bin/uvicorn intake.app:app\n"
+    assert dockerfile_problems(text, IGNORE_ENV) == [f"line 7: {DEFAULT_HOST}"]
+    text = GOOD.replace('["uvicorn", "intake.app:app"', '["python", "-m", "uvicorn", "intake.app:app"')
     assert dockerfile_problems(text, IGNORE_ENV) == []
+
+
+def test_another_program_with_no_host_is_not_read_as_uvicorn():
+    text = GOOD.replace('CMD ["uvicorn", "intake.app:app", "--host", "0.0.0.0", "--port", "8000"]', "")
+    for command in ('CMD ["python", "-m", "intake"]', "CMD ./uvicorn-wrapper.sh", "CMD ./bin/uvicornish intake"):
+        assert dockerfile_problems(text + command + "\n", IGNORE_ENV) == [], command
 
 
 def test_another_option_that_mentions_localhost_is_not_the_host():
@@ -295,7 +339,7 @@ def test_no_user_or_a_root_user_runs_as_root():
 
 def test_a_stage_built_from_an_earlier_stage_starts_with_its_user():
     base = "FROM python:3.12-slim AS base\nUSER 1000\n"
-    assert dockerfile_problems(base + "FROM base AS app\nCMD uvicorn intake.app:app\n", IGNORE_ENV) == []
+    assert dockerfile_problems(base + "FROM base AS app\nCMD uvicorn intake.app:app --host 0.0.0.0\n", IGNORE_ENV) == []
     assert dockerfile_problems(base + "FROM Base\n", IGNORE_ENV) == []
     assert dockerfile_problems(base + "FROM base\nUSER root\n", IGNORE_ENV) == [ROOT]
     rooted = "FROM python:3.12-slim AS base\nUSER root\nFROM base\n"

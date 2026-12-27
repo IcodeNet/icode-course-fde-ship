@@ -17,18 +17,21 @@ The pilot's repository is in `pilot.json`: its six files, path to text. It works
 | A committed `.env` file | `MODEL_API_KEY=…` in a file called `.env` | It is how the service gets its settings on a laptop, and nobody added `.env` to `.gitignore` |
 | A setting written in code or config | `FALLBACK_API_KEY = "…"` in `settings.py` | A quick fix "for now" |
 | A password inside a URL | `postgresql://intake:<password>@db.acme-law.example/intake`, with the real password where `<password>` is | A connection URL carries the user name and the password before the host: `scheme://user:password@host` |
-| A cloud key in a workflow | `AWS_ACCESS_KEY_ID: AKIA…` in a GitHub Actions file | The pipeline needed to reach the cloud, and a long-lived key was the fastest way |
+| A cloud key in a workflow | `AWS_ACCESS_KEY_ID: AKIA…` in a GitHub Actions file: the key's public half, a sign that a long-lived key exists | The pipeline needed to reach the cloud, and a long-lived key was the fastest way |
 
-An **AWS access key ID** has a shape: [AWS's identifier reference](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html#identifiers-unique-ids) says long-lived keys start `AKIA` and temporary ones `ASIA`, followed by 16 capital letters or digits. The one in `pilot.json` is the example from AWS's own documentation, never a real key. Module 2 removes the need for a stored cloud key altogether, with OIDC: the pipeline proves who it is and gets a key that lasts minutes.
+An **AWS access key ID** has a shape: [AWS's identifier reference](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html#identifiers-unique-ids) says long-lived keys start `AKIA` and temporary ones `ASIA`, followed by 16 capital letters or digits. The ID is the **public half** of a key, like a user name: on its own it signs nothing, and the secret half (the secret access key) is what must never be shared. It is still a finding, because it shows that a long-lived key exists for the pipeline, and its secret half has very likely been copied to the same places. The fix for this one is different: deactivate the key in AWS and replace it, and Module 2 replaces it with OIDC, so the pipeline proves who it is and gets a key that lasts minutes, with nothing stored. The ID in `pilot.json` is the example from AWS's own documentation, never a real key.
 
 **Not every match is a secret.** A scanner that cries wolf is switched off, so the rules say what is *not* a finding:
 
 - A **placeholder** stands in for a secret: an empty value (`MODEL_API_KEY=`), a value in angle brackets (`<your model API key>`), or a **reference** to a value kept somewhere else, which starts with `${`: `${MODEL_API_KEY}` in Docker Compose, `${{ secrets.MODEL_API_KEY }}` in GitHub Actions. A reference is how a secret store is meant to be used.
-- **Code that reads a secret** is not a secret: `os.environ["MODEL_API_KEY"]` names where the value comes from. A value counts only when it is a **literal**: a quoted string, or a single word with no space or brackets.
-- **`.env.example`** belongs in the repository. It lists the settings the service needs, with placeholders, so a new engineer knows what to set.
+- **Code that reads a secret** is not a secret: `os.environ["MODEL_API_KEY"]` names where the value comes from. A value counts only when it is a **literal**: a quoted string, or, outside Python, a single word with no space or brackets. In a Python file an unquoted word is code (`API_KEY = settings.api_key`), so only a quoted value counts there; a typed field with a default, `model_api_key: str = "…"`, is a literal and a finding.
+- **An inline comment** is not part of the value: `API_KEY= # set in the secret store` is an empty placeholder with a note.
+- **`.env.example`** (or `.env.sample`, or `.env.template`) belongs in the repository. It lists the settings the service needs, with placeholders, so a new engineer knows what to set.
 - A **name that is not a secret's**: `TOKEN_ISSUER` holds the address of the identity provider, not a token. As in step 0.1, only the last part of a name after `_` counts.
 
 **A finding never repeats the secret.** The review goes into a ticket, a chat or an email, which is exactly how secrets spread. Each finding says where the secret is and what kind it is, and nothing else. [GitHub secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning) works the same way, and its [push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection) refuses a push that holds a known kind of key; Module 3 adds the course's own check to CI. The [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html) (OWASP is the Open Worldwide Application Security Project) covers the rest of a secret's life.
+
+**What this scan cannot see.** It reads one line at a time, in the latest files only. It misses a secret split across lines (a private key, a multi-line YAML value), an encoded one (base64), one in a file type it has no rule for, one in git history, and any secret whose setting has an unusual name. That is why the team also runs a dedicated scanner over the whole history, and why rotation, not the scan, is what makes a leaked secret safe.
 
 ## Check questions
 
@@ -55,7 +58,7 @@ options:
 answer: "AWS_ACCESS_KEY_ID: AKIAIOSFODNN7EXAMPLE"
 explanation: >-
   The first is a reference to GitHub's secret store, which is how a workflow should get a secret. The region is not a
-  secret. The second is an access key ID written into the file, in AWS's documented shape.
+  secret. The second is an access key ID written into the file, in AWS's documented shape: the public half of a long-lived key, which shows the key exists and should be deactivated and replaced.
 ```
 
 ```question
@@ -81,6 +84,8 @@ explanation: >-
   A report that repeats the secrets it found spreads them. The same rule holds for logs: Module 3 redacts secrets before
   a log line is written.
 ```
+
+**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), on the gap between a pilot and a service a customer runs.
 
 ## Hands-on
 

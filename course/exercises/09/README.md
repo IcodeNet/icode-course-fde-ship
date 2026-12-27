@@ -4,6 +4,8 @@ Module 0 sets the goal of the course and shows the gap it closes: a pilot that w
 
 There is no hands-on in this step. `notes.md` is yours to fill in.
 
+**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), which this module's two steps put into practice.
+
 ## What each step solved
 
 ### 0.1 · Start here: the goal, the terms and the path
@@ -14,8 +16,8 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 
 ### 0.2 · The pilot's secrets
 
-- **The problem.** The pilot's repository had shared four secrets in four ways: a committed `.env` file, a key written in code, a password inside a database URL, and a cloud key in a workflow. Deleting them in a new commit would not help, because git keeps every version.
-- **Our approach.** A scan that finds each kind by its shape and by its setting's name, leaves placeholders, references and code that reads a secret alone, and reports every finding by path and line without repeating it, with the same instruction each time: change it at the service that issued it, then remove it.
+- **The problem.** The pilot's repository had shared four secrets in four ways: a committed `.env` file, a key written in code, a password inside a database URL, and an AWS access key ID in a workflow, the public half of a long-lived key that has to be deactivated and replaced. Deleting them in a new commit would not help, because git keeps every version.
+- **Our approach.** A scan that finds each kind by its shape and by its setting's name, leaves placeholders, references and code that reads a secret alone, and reports every finding by path and line without repeating it, with the same instruction each time: change it at the service that issued it, then remove it. It names what it cannot see: secrets split across lines, encoded, or in git history.
 - **In production?** Yes, as the first deliverable before a deployment: a list of every secret to rotate, agreed with the customer's security team. A real scan also reads the whole git history, not only the latest files, and runs on every push; Module 3 adds it to CI, and Module 2 removes the stored cloud key altogether.
 
 ## Check questions

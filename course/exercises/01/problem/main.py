@@ -12,6 +12,9 @@ from dataclasses import dataclass
 # A setting whose name ends in one of these words holds a secret: ANTHROPIC_API_KEY, DB_PASSWORD, CLIENT_SECRET.
 SECRET_WORDS = frozenset({"KEY", "TOKEN", "SECRET", "PASSWORD"})
 
+# An image digest: the fingerprint of one exact image.
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+
 # The flags at the start of an instruction's arguments, such as `--chown=app --chmod=644 `.
 FLAGS = re.compile(r"^(?:--\S+\s+)+")
 
@@ -59,7 +62,7 @@ def _words(arguments: str) -> list[str]:
     """The words of an instruction's arguments, in the JSON form, `["uvicorn", "app:app"]`, or the shell form.
 
     The JSON form may follow flags such as `--chown=app`, which are left out of its words; in the shell form the flags
-    are words like any other.
+    are words like any other. Shell-form text with an unmatched quote is split at spaces.
     """
     rest = FLAGS.sub("", arguments)
     if rest.startswith("["):
@@ -67,7 +70,15 @@ def _words(arguments: str) -> list[str]:
             return [str(word) for word in json.loads(rest)]
         except json.JSONDecodeError:
             pass
-    return shlex.split(arguments)
+    try:
+        return shlex.split(arguments)
+    except ValueError:  # an unmatched quote, as in `echo it's ready`
+        return arguments.split()
+
+
+def _runs_uvicorn(words: list[str]) -> bool:
+    """True when the command runs uvicorn: a word `uvicorn`, or a path ending in `/uvicorn`."""
+    return any(word == "uvicorn" or word.endswith("/uvicorn") for word in words)
 
 
 def _hosts(words: list[str]) -> list[str]:
@@ -100,10 +111,11 @@ def _setting_names(instruction: Instruction) -> list[str]:
 
 
 def is_pinned(image: str) -> bool:
-    """True when an image reference names one version: a tag other than `latest`, or an `@sha256:` digest.
+    """True when an image reference names a version: a tag other than `latest`, or a digest.
 
-    The tag is the part after the last `:` of the last path part, so a registry's port, as in
-    `registry.example:5000/python`, is not a tag.
+    A digest is `sha256:` and 64 lower-case hexadecimal characters, after `@`. The tag is the part after the last `:`
+    of the last path part, so a registry's port, as in `registry.example:5000/python`, is not a tag; an empty tag
+    (`python:`) is none, and `latest` is refused in any case (`Latest`).
     """
     raise NotImplementedError("Not implemented: is_pinned")
 
@@ -141,14 +153,19 @@ def dockerfile_problems(text: str, dockerignore: str | None) -> list[str]:
     4. A CMD or ENTRYPOINT whose last `--host` (the one uvicorn uses) is `127.0.0.1` or `localhost`, written as
        `--host 127.0.0.1` or `--host=localhost`, in the JSON form `["uvicorn", ...]` or the shell form:
        "line <n>: the service listens on <host>, so nothing outside the container can reach it."
+       Or one that runs uvicorn (a word `uvicorn`, or a path ending in `/uvicorn`) and names no host, so uvicorn
+       uses its default, 127.0.0.1:
+       "line <n>: uvicorn listens on 127.0.0.1 unless --host says otherwise, so nothing outside the container can
+       reach it." (one line). Each instruction is read on its own.
 
     Then, last, about the image as a whole:
 
-    5. The final stage (the instructions after the last FROM) runs as root: its user is root (`root` or `0`, with or
-       without a group, such as `0:0`) or was never set. A stage starts with the user of the stage it is built from
-       (`FROM base` after `FROM python:3.12-slim AS base` and `USER 1000` starts as user 1000), or with none when it
-       is built from an image; each USER in the stage then sets it.
-       "the service runs as root: add a USER that is not root to the final stage."
+    5. The final stage (the instructions after the last FROM) may run as root: its user is root (`root` or `0`, with
+       or without a group, such as `0:0`) or this Dockerfile never sets one. A stage starts with the user of the stage
+       it is built from (`FROM base` after `FROM python:3.12-slim AS base` and `USER 1000` starts as user 1000). A
+       stage built from an image starts with that image's own user, which this check cannot see (most images run as
+       root; some, such as distroless `:nonroot`, do not), so it counts as no user until a USER says so.
+       "the service may run as root: add a USER that is not root to the final stage."
     """
     raise NotImplementedError("Not implemented: dockerfile_problems")
 
