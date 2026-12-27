@@ -1,59 +1,48 @@
 {
   "schemaVersion": 1,
-  "title": "Course title · Replace with your course's subject",
-  "subtitle": "Replace with one sentence: what the learner can do at the end.",
-  "repository": "https://github.com/IcodeNet/icode-course-template",
+  "title": "Ship it in the customer's environment",
+  "subtitle": "Run an AI service where the customer runs things: containers, CI/CD with GitHub Actions, secrets, sign-in with OAuth and OIDC, network limits, data kept in the UK, audit logs, cost alerts and a handover, in Python, for an invented law firm, tested offline at no cost.",
+  "repository": "https://github.com/IcodeNet/icode-course-fde-ship",
   "tracks": [
     {
-      "id": "typescript",
-      "title": "TypeScript",
-      "language": "TypeScript",
-      "runtime": "node",
-      "description": "TypeScript on Node.js 22 with Vitest: the course's default track, with every step.",
+      "id": "python",
+      "title": "Python",
+      "language": "Python",
+      "runtime": "python",
+      "description": "Python 3.12 or later with Pydantic, pytest, uv, ruff and mypy, installed by npm run setup. Every test reads files and recorded replies, so it runs offline, with no cloud account, no Docker and no API key, at no cost.",
+      "setup": "setup:python",
+      "doctor": "doctor:python",
       "requires": {
-        "tool": "Node.js",
-        "minVersion": "22.13.0",
-        "installUrl": "https://nodejs.org/en/download"
+        "tool": "Python",
+        "minVersion": "3.12",
+        "installUrl": "https://www.python.org/downloads/"
       }
     }
   ],
   "modules": [
     {
-      "id": "module-00-welcome",
-      "title": "Module 0 · Welcome",
+      "id": "module-00-start-here",
+      "title": "Module 0 · Start here",
       "exercises": [
         {
-          "id": "course-orientation",
-          "title": "How this course works",
+          "id": "start-here",
+          "title": "Start here: the goal, the terms and the path",
           "steps": [
             "01"
           ]
         },
         {
-          "id": "module-recap",
-          "title": "Recap: what we learned",
+          "id": "pilot-secrets",
+          "title": "The pilot's secrets",
           "steps": [
             "02"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "module-01-first-topic",
-      "title": "Module 1 · Your first topic",
-      "exercises": [
-        {
-          "id": "slugify",
-          "title": "Turn titles into URL slugs",
-          "steps": [
-            "03"
           ]
         },
         {
           "id": "module-recap",
           "title": "Recap: what we learned",
           "steps": [
-            "04"
+            "09"
           ]
         }
       ]

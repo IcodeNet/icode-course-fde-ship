@@ -1,5 +1,6 @@
 // Browser acceptance: the real Icode UI serves this course, every lesson opens,
-// and a learner can turn a failing playground into a passing one. Run in CI.
+// and a learner can turn a failing playground into a passing one. Run in CI. The workshop it starts (run.mjs) puts
+// course/.venv first on PATH, so the Python tests run with the course's own pytest, offline.
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -107,17 +108,17 @@ try {
   page.setDefaultTimeout(20000);
   await page.goto("http://127.0.0.1:5173/");
 
-  // The course has tracks, so on first open the workbench asks for one. This test is the TypeScript track: choose it
-  // explicitly. A checkout where a track is already selected skips the chooser and must have TypeScript selected.
+  // The course has a track, so on first open the workbench may ask for one. This test is the Python track: choose it
+  // explicitly. A checkout where a track is already selected skips the chooser and must have Python selected.
   const chooser = page.getByRole("heading", { name: "Choose your track" });
   const expandAll = page.getByRole("button", { name: "Expand all modules" }).first();
   await chooser.or(expandAll).first().waitFor();
   if (await chooser.isVisible()) {
-    await page.locator('button.track-card[data-track="typescript"]').click();
+    await page.locator('button.track-card[data-track="python"]').click();
     await chooser.waitFor({ state: "detached" });
   }
   const selected = JSON.parse(await readFile(join(scratch, ".workshop/track.json"), "utf8").catch(() => "{}")).selected;
-  assert.equal(selected, "typescript", "the browser test runs the TypeScript track (npm run track typescript)");
+  assert.equal(selected, "python", "the browser test runs the Python track, and the workshop records it (npm run track python)");
 
   // Modules start collapsed; open them all so every step is in the sidebar.
   await expandAll.click();
@@ -168,7 +169,7 @@ try {
   await until(async () => (await editor.evaluate((el) => el.value)).includes("Not implemented: "), `editor must show the starter ${firstLab.entry}`);
   await editor.fill(firstSolution);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await until(async () => (await readFile(join(scratch, ".workshop/tracks/typescript/playgrounds", first, firstLab.entry), "utf8").catch(() => "Not implemented")).includes("Not implemented") === false, "save must write the playground file");
+  await until(async () => (await readFile(join(scratch, ".workshop/tracks/python/playgrounds", first, firstLab.entry), "utf8").catch(() => "Not implemented")).includes("Not implemented") === false, "save must write the playground file");
   await runTests.click();
   await until(async () => !/^FAIL/.test((await status.textContent()) ?? ""), "the second run must replace the earlier output");
   await until(async () => /^(PASS|FAIL)/.test((await status.textContent()) ?? ""), "tests must finish again in the browser");

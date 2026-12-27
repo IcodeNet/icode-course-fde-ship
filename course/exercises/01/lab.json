@@ -1,12 +1,8 @@
 {
   "schemaVersion": 1,
-  "title": "How this course works",
-  "description": "Learn how lessons, check questions, starters, tests and solutions fit together, and write a version check that compares versions as numbers.",
-  "runtime": "node",
-  "entry": "index.ts",
-  "testScript": "test",
-  "testArgs": [
-    "--run"
-  ],
-  "task": "Implement parseVersion and atLeast in index.ts, then run the tests."
+  "title": "Start here: the goal, the terms and the path",
+  "description": "What shipping an AI service in the customer's environment means, the main terms of the course (container image, CI/CD, secret, sign-in with OAuth and OIDC, network limits, data residency, audit log, cost alert, handover), where the course sits on the forward deployed AI engineer track, and a first exercise: the law firm's IT team reads the pilot's Dockerfile.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement instructions, is_pinned, excludes_env and dockerfile_problems in main.py, then run the tests."
 }

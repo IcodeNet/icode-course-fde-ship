@@ -1,9 +1,8 @@
 {
   "schemaVersion": 1,
-  "title": "Recap: what we learned",
-  "description": "What the Module 0 step solved and what changes in production; the module's further reading in one place. No hands-on.",
-  "runtime": "node",
-  "entry": "notes.md",
-  "isRecap": true,
-  "task": "Read the recap and note your takeaways in notes.md, then go on. This step has no tests to run."
+  "title": "The pilot's secrets",
+  "description": "A pilot that works on a laptop has shared its secrets: a committed .env file, a key in the code, a password inside a URL and a cloud key in a workflow. Find each one without repeating it, and say what the firm must change.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement is_placeholder, find_secrets and review in main.py, then run the tests."
 }

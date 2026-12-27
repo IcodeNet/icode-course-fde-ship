@@ -7,8 +7,11 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { copyCourse, scratchDir, stateHashes } from "./scratch.mjs";
+import { useCourseVenv } from "./python-env.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+// The Python adapter runs `python3 -m pytest`: the course's virtual environment (course/.venv) comes first on PATH.
+useCourseVenv(root);
 const engine = resolve(root, process.env.ICODE_ENGINE_DIR || ".icode/engine");
 const load = (path) => import(pathToFileURL(join(engine, path)));
 const { discoverSteps } = await load("packages/core/layout.mjs");
@@ -18,8 +21,8 @@ const { executionWorkspace } = await load("packages/web/variants.mjs");
 const { selectWorkspace, replaceWorkspace } = await load("packages/web/workspaces.mjs");
 const { readProjectFile, writeProjectFile } = await load("packages/web/files.mjs");
 const { courseTracks: declaredTracks, enterTrack } = await load("packages/core/tracks.mjs");
-// The rest of this process runs in one track: ICODE_TRACK, otherwise the course default (the first track, typescript).
-enterTrack(process.env.ICODE_TRACK || declaredTracks(root)[0]?.id);
+// The rest of this process runs in the course's one track, python.
+enterTrack(declaredTracks(root)[0]?.id);
 
 const pin = JSON.parse(await readFile(join(root, "icode/engine.json"), "utf8"));
 const engineHead = (await readFile(join(engine, ".git/HEAD"), "utf8").catch(() => "")).trim();
@@ -49,71 +52,11 @@ assert.match(firstModule.title, /^Module 0 · /, "the first module must be the i
 const opening = withoutCode(await readFile(join(root, "exercises", course.ids[0], "README.md"), "utf8"));
 for (const words of OPENING) assert.match(opening, startsWith(words), `the first step must open the course: add a paragraph that starts with ${words}`);
 
-// A track other than the default runs on its own: `ICODE_TRACK=<track> npm test`. Each of its steps with track hands-on
-// (exercises/NN/tracks/<track>/) runs through the engine's runtime adapter for that track: the starter must fail on
-// "Not implemented", the solution must pass, and only the entry file may differ between them.
-const only = process.env.ICODE_TRACK;
-if (only && only !== "typescript") {
-  const { courseTracks, trackSteps, trackLabManifest } = await load("packages/core/tracks.mjs");
-  const { registry } = await load("packages/web/runtime.mjs");
-  const track = courseTracks(root).find((t) => t.id === only);
-  assert.ok(track, `course.json declares no track ${only}`);
-  const listFiles = async (dir) =>
-    (await readdir(dir, { recursive: true, withFileTypes: true }))
-      .filter((e) => e.isFile() && !/(^|[\\/])(bin|obj)([\\/]|$)/.test(relative(dir, join(e.parentPath, e.name))))
-      .map((e) => relative(dir, join(e.parentPath, e.name)).split("\\").join("/"))
-      .sort();
-  const trackResults = [];
-  for (const step of trackSteps(root, track)) {
-    if (step.kind !== "track") {
-      console.log(`${step.id} ${only}: shared with every track (checked by the default run)`);
-      continue;
-    }
-    const manifest = trackLabManifest(step, track);
-    const [problemFiles, solutionFiles] = [await listFiles(step.problem), await listFiles(step.solution)];
-    assert.deepEqual(problemFiles, solutionFiles, `${step.id} ${only}: problem/ and solution/ must hold the same files`);
-    for (const name of problemFiles)
-      if (name !== manifest.entry)
-        assert.equal(await readFile(join(step.problem, name), "utf8"), await readFile(join(step.solution, name), "utf8"), `${step.id} ${only}: only ${manifest.entry} may differ, not ${name}`);
-    // A .NET project that restores from a lock file must ship it, so CI restores the same packages in locked mode.
-    for (const name of problemFiles.filter((n) => n.endsWith(".csproj")))
-      if (/<RestorePackagesWithLockFile>true</.test(await readFile(join(step.problem, name), "utf8")))
-        assert.ok(problemFiles.includes("packages.lock.json"), `${step.id} ${only}: ${name} restores with a lock file, so packages.lock.json must be committed`);
-    const adapter = registry.require(manifest.runtime);
-    for (const variant of ["problem", "solution"]) {
-      const workspace = await mkdtemp(join(tmpdir(), `icode-${only}-${step.id}-`));
-      try {
-        await cp(step[variant], workspace, { recursive: true });
-        let output = "";
-        const context = { workspaceRoot: workspace, signal: AbortSignal.timeout(600000), env: { DOTNET_NOLOGO: "1", DOTNET_CLI_TELEMETRY_OPTOUT: "1" }, emit: (event) => (output = (output + event.text).slice(-50000)) };
-        const diagnostics = await adapter.detect(context);
-        assert.ok(!diagnostics.some((d) => d.level === "error"), `${step.id} ${only}: ${diagnostics.map((d) => d.message).join("; ")}`);
-        await adapter.prepare(context);
-        const result = await adapter.run("test", context);
-        const status = result.exitCode === 0 && !result.aborted ? "passed" : "failed";
-        const expected = variant === "solution" ? "passed" : "failed";
-        const tests = output.match(/(Failed|Passed)!\s+-\s+Failed:\s*\d+,\s*Passed:\s*\d+[^\n]*/)?.[0];
-        trackResults.push({ id: step.id, track: only, variant, status, tests });
-        console.log(`${step.id} ${only} ${variant}: ${status}${tests ? ` (${tests.trim()})` : ""}`);
-        assert.equal(status, expected, `${step.id} ${only} ${variant} must have ${expected}:\n${output.slice(-4000)}`);
-        if (variant === "problem") assert.match(output, /Not implemented/, `${step.id} ${only} starter must fail on the unimplemented code, not on setup:\n${output.slice(-4000)}`);
-      } finally {
-        await rm(workspace, { recursive: true, force: true });
-      }
-    }
-  }
-  assert.ok(trackResults.length > 0, `track ${only} has no steps with its own hands-on`);
-  await mkdir(join(root, "acceptance-results"), { recursive: true });
-  await writeFile(join(root, `acceptance-results/icode-${only}.json`), JSON.stringify({ engine: pin.commit, track: only, results: trackResults }, null, 2) + "\n");
-  console.log(`Acceptance passed for track ${only}: ${trackResults.length / 2} steps, ${trackResults.length} variants, through engine ${pin.commit.slice(0, 7)}.`);
-  process.exit(0);
-}
-
 const hash = (text) => createHash("sha256").update(text).digest("hex");
 async function authoredHashes(base) {
   const result = {};
   for (const name of await readdir(join(base, "exercises"), { recursive: true }))
-    if (!name.includes("node_modules") && !/(^|[\\/])(bin|obj)([\\/]|$)/.test(name) && /\.(ts|json|md|cs|csproj)$/.test(name))
+    if (!name.includes("node_modules") && !name.includes("__pycache__") && !name.includes(".pytest_cache") && !/(^|[\\/])(bin|obj)([\\/]|$)/.test(name) && /\.(py|json|md)$/.test(name))
       result[name] = hash(await readFile(join(base, "exercises", name)));
   return result;
 }
@@ -159,7 +102,7 @@ for (const step of steps) {
     console.log(`${step.id} recap: checked (no tests)`);
     continue;
   }
-  assert.equal(config.testScript, "test", `${step.id} must run its Vitest package script`);
+  assert.equal(config.runtime, "python", `${step.id} must use the python runtime (pytest)`);
   // Every lesson uses the step template (check questions); a lesson may use an interview question instead.
   assert.match(readme, /^## (Interview question|Check questions)$/m, `${step.id} lesson needs check questions or an interview question`);
   for (const variant of ["problem", "solution"]) {
@@ -167,7 +110,7 @@ for (const step of steps) {
     try {
       const result = await testLab(scratch, step.id, { workspaceRoot: workspace.path, timeoutMs: 60000, signal: stop.signal });
       const expected = variant === "solution" ? "passed" : "failed";
-      const tests = result.output.replace(/\x1b\[[0-9;]*m/g, "").match(/^\s*Tests\s+[^\n(]*/m);
+      const tests = result.output.replace(/\x1b\[[0-9;]*m/g, "").match(/^\d+ (?:passed|failed)[^\n]*|^=+ .*\d+ (?:passed|failed).*$/m);
       results.push({ id: step.id, variant, status: result.status, exitCode: result.exitCode, tests: tests?.[0]?.trim() });
       console.log(`${step.id} ${variant}: ${result.status}${tests ? ` (${tests[0].trim()})` : ""}`);
       assert.equal(result.status, expected, `${step.id} ${variant} must have ${expected}:\n${result.output.slice(-3000)}`);
@@ -199,7 +142,8 @@ async function learnerJourney(root) {
   assert.equal((await testLab(root, id, { timeoutMs: 60000, signal: stop.signal })).passed, true, "restoring the backup must bring back learner work");
   await updateProgress(root, id, true);
   assert.ok((await readProgress(root)).completed.includes(id), "progress must persist");
-  await selectWorkspace(root, steps[1].id);
+  // With one step there is nothing to switch to; with more, the playground persists across a switch.
+  if (steps[1]) await selectWorkspace(root, steps[1].id);
   await selectWorkspace(root, id);
   assert.equal(await readProjectFile(root, id, entry), solution, "playground must persist across lesson switches");
   await updateProgress(root, id, false);

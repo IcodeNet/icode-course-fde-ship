@@ -1,7 +1,7 @@
 // A temporary copy of the course for the acceptance and browser tests, so every engine write lands in the copy's own
 // .workshop and the learner's playgrounds, backups and progress stay byte for byte as they are.
 import { createHash } from "node:crypto";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { cp, mkdtemp, readFile, readdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -31,7 +31,8 @@ export async function scratchDir(name) {
 
 /** Copies the course into scratch without the learner's .workshop, and links node_modules as a junction. */
 export async function copyCourse(root, scratch) {
-  for (const name of ["course.json", "package.json", "tsconfig.json", "icode", "exercises"])
+  for (const name of ["course.json", "package.json", "icode", "exercises"])
     await cp(join(root, name), join(scratch, name), { recursive: true, filter: (src) => !/[\\/]node_modules([\\/]|$)/.test(relative(root, src)) });
-  await symlink(join(root, "node_modules"), join(scratch, "node_modules"), "junction");
+  // The copy shares the course's node_modules and Python environment.
+  for (const name of ["node_modules", ".venv"]) if (existsSync(join(root, name))) await symlink(join(root, name), join(scratch, name), "junction");
 }
