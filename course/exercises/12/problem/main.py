@@ -44,8 +44,12 @@ class Settings(BaseSettings):
 class StartupError(Exception):
     """The service refuses to start. `lines` says why, one problem a line.
 
-    A line never holds a secret, nor a value that pydantic rejected; a line about the firm's rules may name a region
-    or an origin, which are not secret and help the IT team find the setting.
+    A line never holds a value that was set: not one pydantic rejected, and not one the firm's rules refused, because
+    a refused value is often a secret pasted into the wrong variable. A rule's line names the variable, and what is
+    allowed, or the place of the value in a list.
+
+    Raised `from None`, the refusal is printed without pydantic's error. Python still keeps that error as the
+    refusal's `__context__`, so a tool that reports exceptions and ignores `__suppress_context__` could find it.
     """
 
     def __init__(self, lines: list[str]) -> None:
@@ -85,11 +89,12 @@ def rule_problems(settings: Settings) -> list[str]:
     """The firm's rules that depend on the environment, one line per broken rule, in this order. Empty means none.
 
     1. In staging and production, the region is one of UK_REGIONS:
-       "INTAKE_REGION: <region> is not a UK region; Acme Law keeps client data in the UK."
+       "INTAKE_REGION: is not a UK region (allowed: <UK_REGIONS in alphabetical order, joined by ', '>); Acme Law
+       keeps client data in the UK."
     2. In production, no allowed origin is `*` (any website):
        "INTAKE_ALLOWED_ORIGINS: * lets any website call the service."
-    3. In production, every other allowed origin starts with https://, one line per origin, in order:
-       "INTAKE_ALLOWED_ORIGINS: <origin> is not https."
+    3. In production, every other allowed origin starts with https://, one line per origin, in order, naming the
+       origin by its place in the list, counting from 1: "INTAKE_ALLOWED_ORIGINS: origin <n> is not https."
     4. In production, the log level is not DEBUG, which logs requests in full:
        "INTAKE_LOG_LEVEL: DEBUG writes client data to the logs."
     5. Outside development, the model host is https:

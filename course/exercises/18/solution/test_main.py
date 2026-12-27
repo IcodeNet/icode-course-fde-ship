@@ -79,6 +79,26 @@ def test_references_names_alone_and_empty_values_write_nothing():
     )
 
 
+def test_a_password_in_a_url_is_a_secret_whatever_the_setting_is_called():
+    environment = {
+        "INTAKE_DATABASE_URL": "postgresql://intake:acme-demo-not-a-real-password@db.acme-law.example/intake",
+        "CACHE_URL": "redis://:acme-demo-not-a-real-password@cache.acme-law.example:6379/0",
+        "SAFE_URL": "postgresql://intake:${DB_PASSWORD}@db/intake",
+        "PLAIN_URL": "postgresql://intake@db/intake",
+        "REF_URL": "${INTAKE_DATABASE_URL}",
+    }
+    assert [line.split(" is ")[0] for line in environment_problems("intake", environment)] == [
+        "intake: INTAKE_DATABASE_URL",
+        "intake: CACHE_URL",
+    ]
+    assert environment_problems(
+        "intake", ["INTAKE_DATABASE_URL=postgresql://intake:acme-demo-not-a-real-password@db.acme-law.example/intake"]
+    ) == [
+        "intake: INTAKE_DATABASE_URL is written in the Compose file; use ${INTAKE_DATABASE_URL} and keep the value out"
+        " of the file."
+    ]
+
+
 def test_a_default_or_text_around_a_reference_is_written():
     environment = {
         "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD:-hunter2}",

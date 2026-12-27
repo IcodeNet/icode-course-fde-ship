@@ -44,9 +44,9 @@ async def until(condition):
     raise AssertionError("the condition never became true")
 
 
-def with_work(state, checks=None, drain_s=5.0):
+def with_work(state, checks=None, drain_s=5.0, settle_s=0.0):
     """The app with a route that holds each request until the test lets it go, and one gate per numbered request."""
-    app = make_app(checks or {}, state, drain_s=drain_s)
+    app = make_app(checks or {}, state, drain_s=drain_s, settle_s=settle_s)
     gate = asyncio.Event()
     gates = {1: asyncio.Event(), 2: asyncio.Event()}
     app.state.gates = gates
@@ -255,12 +255,57 @@ def test_readiness_rechecks_draining_after_its_checks():
 # drain: a clean stop.
 
 
-def test_a_stop_with_nothing_in_flight_is_clean_at_once():
+def test_a_stop_with_nothing_in_flight_still_serves_for_the_settle_time():
     async def scenario():
         state = State()
         started = time.monotonic()
-        assert await drain(state, 5) == 0
-        assert state.draining and time.monotonic() - started < 1
+        assert await drain(state, 5, settle_s=0.2) == 0
+        took = time.monotonic() - started
+        assert state.draining and 0.2 <= took < 1
+
+    run(scenario())
+
+
+def test_the_settle_time_is_five_seconds_unless_given_and_never_longer_than_the_deadline():
+    assert inspect.signature(drain).parameters["settle_s"].default == 5.0
+    assert inspect.signature(make_app).parameters["settle_s"].default == 5.0
+
+    async def scenario():
+        started = time.monotonic()
+        assert await drain(State(), 0.1, settle_s=5) == 0
+        assert time.monotonic() - started < 1
+
+    run(scenario())
+
+
+def test_requests_that_arrive_during_the_settle_time_are_served():
+    async def scenario():
+        state = State()
+        app, gate = with_work(state, settle_s=0.3)
+        gate.set()
+        async with client_for(app) as client:
+            route = asyncio.create_task(client.post("/drain"))
+            await asyncio.sleep(0.05)
+            assert state.draining and not route.done()
+            assert (await client.post("/enquiries")).json() == {"status": "taken"}
+            assert not route.done()
+            assert (await route).json() == {"status": "drained", "in_flight": 0}
+
+    run(scenario())
+
+
+def test_a_stop_keeps_waiting_when_idle_is_set_and_cleared_in_one_moment():
+    async def scenario():
+        state = State()
+        state.in_flight = 1
+        state.idle.clear()
+        started = time.monotonic()
+        stopping = asyncio.create_task(drain(state, 0.25, settle_s=0))
+        await asyncio.sleep(0.02)
+        state.idle.set()  # the last request ends...
+        state.idle.clear()  # ...and a new one starts before the drain runs again
+        assert await stopping == 1
+        assert time.monotonic() - started >= 0.2
 
     run(scenario())
 
@@ -272,7 +317,7 @@ def test_a_stop_waits_for_the_work_in_flight_to_finish():
         async with client_for(app) as client:
             pending = asyncio.create_task(client.post("/enquiries"))
             await until(lambda: state.in_flight == 1)
-            stopping = asyncio.create_task(drain(state, 5))
+            stopping = asyncio.create_task(drain(state, 5, settle_s=0))
             await asyncio.sleep(0.05)
             assert not stopping.done()
             assert (await client.get("/readyz")).status_code == 503
@@ -293,7 +338,7 @@ def test_a_stop_gives_up_at_its_deadline_and_says_what_it_dropped():
             pending = [asyncio.create_task(client.post("/enquiries")) for _ in range(2)]
             await until(lambda: state.in_flight == 2)
             started = time.monotonic()
-            assert await drain(state, 0.05) == 2
+            assert await drain(state, 0.05, settle_s=0) == 2
             assert time.monotonic() - started < 1
             gate.set()
             await asyncio.gather(*pending)
@@ -310,7 +355,7 @@ def test_a_stop_waits_for_the_last_request_not_the_first():
             first = asyncio.create_task(client.post("/enquiries/1"))
             second = asyncio.create_task(client.post("/enquiries/2"))
             await until(lambda: state.in_flight == 2)
-            stopping = asyncio.create_task(drain(state, 5))
+            stopping = asyncio.create_task(drain(state, 5, settle_s=0))
             gates[1].set()
             assert (await first).status_code == 200
             await asyncio.sleep(0.05)
@@ -367,7 +412,7 @@ def test_only_this_computer_may_start_a_drain():
                 reply = await client.post("/drain")
                 assert (reply.status_code, reply.json()) == (403, {"status": "forbidden"}), address
         assert not state.draining
-        transport = httpx.ASGITransport(app=make_app({}, state), client=("::1", 40000))
+        transport = httpx.ASGITransport(app=make_app({}, state, settle_s=0), client=("::1", 40000))
         async with httpx.AsyncClient(transport=transport, base_url="http://intake.acme-law.example") as client:
             assert (await client.post("/drain")).status_code == 200
         assert state.draining
@@ -388,3 +433,56 @@ def test_a_caller_with_no_address_may_not_start_a_drain():
 
 def test_the_drain_deadline_is_twenty_seconds_unless_given():
     assert inspect.signature(make_app).parameters["drain_s"].default == 20.0
+
+
+def test_a_header_that_claims_to_be_local_changes_nothing():
+    async def scenario():
+        state = State()
+        transport = httpx.ASGITransport(app=make_app({}, state, settle_s=0), client=("10.0.0.5", 40000))
+        async with httpx.AsyncClient(transport=transport, base_url="http://intake.acme-law.example") as client:
+            reply = await client.post("/drain", headers={"X-Forwarded-For": "127.0.0.1"})
+            assert reply.status_code == 403
+        assert not state.draining
+
+    run(scenario())
+
+
+def test_an_ipv4_mapped_loopback_address_is_not_loopback():
+    async def scenario():
+        state = State()
+        transport = httpx.ASGITransport(app=make_app({}, state, settle_s=0), client=("::ffff:127.0.0.1", 40000))
+        async with httpx.AsyncClient(transport=transport, base_url="http://intake.acme-law.example") as client:
+            assert (await client.post("/drain")).status_code == 403
+        assert not state.draining
+
+    run(scenario())
+
+
+def test_with_a_drain_token_only_the_right_token_drains():
+    async def scenario():
+        state = State()
+        app = make_app({}, state, settle_s=0, drain_token="acme-test-drain-token")
+        async with client_for(app) as client:
+            missing = await client.post("/drain")
+            assert (missing.status_code, missing.json()) == (403, {"status": "forbidden"})
+            wrong = await client.post("/drain", headers={"X-Drain-Token": "acme-test-drain-tokem"})
+            assert (wrong.status_code, wrong.json()) == (403, {"status": "forbidden"})
+            assert not state.draining
+            right = await client.post("/drain", headers={"X-Drain-Token": "acme-test-drain-token"})
+            assert right.json() == {"status": "drained", "in_flight": 0}
+        assert state.draining
+
+    run(scenario())
+
+
+def test_a_drain_token_does_not_open_the_route_to_other_computers():
+    async def scenario():
+        state = State()
+        app = make_app({}, state, settle_s=0, drain_token="acme-test-drain-token")
+        transport = httpx.ASGITransport(app=app, client=("10.0.0.5", 40000))
+        async with httpx.AsyncClient(transport=transport, base_url="http://intake.acme-law.example") as client:
+            reply = await client.post("/drain", headers={"X-Drain-Token": "acme-test-drain-token"})
+            assert reply.status_code == 403
+        assert not state.draining
+
+    run(scenario())

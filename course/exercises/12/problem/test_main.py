@@ -25,6 +25,9 @@ GOOD = {
     "INTAKE_ALLOWED_ORIGINS": '["https://intake.acme-law.example"]',
     "INTAKE_LOG_LEVEL": "INFO",
 }
+REGION_REFUSED = (
+    "INTAKE_REGION: is not a UK region (allowed: eu-west-2, uksouth, ukwest); Acme Law keeps client data in the UK."
+)
 SECRETS = ("acme-demo-not-a-real-password", "acme-test-not-a-real-key", "acme-pilot-not-a-real-key")
 
 
@@ -111,13 +114,13 @@ def test_good_production_settings_break_no_rule():
 
 def test_production_outside_the_uk_is_refused():
     assert rule_problems(read_settings(env(region="us-east-1"))) == [
-        "INTAKE_REGION: us-east-1 is not a UK region; Acme Law keeps client data in the UK."
+        "INTAKE_REGION: is not a UK region (allowed: eu-west-2, uksouth, ukwest); Acme Law keeps client data in the UK."
     ]
 
 
 def test_staging_must_be_in_the_uk_too_and_development_need_not():
     assert rule_problems(read_settings(env(environment="staging", region="westeurope"))) == [
-        "INTAKE_REGION: westeurope is not a UK region; Acme Law keeps client data in the UK."
+        "INTAKE_REGION: is not a UK region (allowed: eu-west-2, uksouth, ukwest); Acme Law keeps client data in the UK."
     ]
     assert rule_problems(read_settings(env(environment="development", region="laptop"))) == []
 
@@ -131,8 +134,8 @@ def test_any_origin_and_plain_http_origins_are_refused_in_production():
     origins = '["*", "http://intake.acme-law.example", "https://ok.acme-law.example", "intake.acme-law.example"]'
     assert rule_problems(read_settings(env(allowed_origins=origins))) == [
         "INTAKE_ALLOWED_ORIGINS: * lets any website call the service.",
-        "INTAKE_ALLOWED_ORIGINS: http://intake.acme-law.example is not https.",
-        "INTAKE_ALLOWED_ORIGINS: intake.acme-law.example is not https.",
+        "INTAKE_ALLOWED_ORIGINS: origin 2 is not https.",
+        "INTAKE_ALLOWED_ORIGINS: origin 4 is not https.",
     ]
 
 
@@ -161,7 +164,7 @@ def test_every_broken_rule_is_reported_in_order():
         env(region="us-east-1", allowed_origins='["*"]', log_level="DEBUG", model_host="http://m.acme-law.example")
     )
     assert rule_problems(settings) == [
-        "INTAKE_REGION: us-east-1 is not a UK region; Acme Law keeps client data in the UK.",
+        REGION_REFUSED,
         "INTAKE_ALLOWED_ORIGINS: * lets any website call the service.",
         "INTAKE_LOG_LEVEL: DEBUG writes client data to the logs.",
         "INTAKE_MODEL_HOST: the model is called over http, so enquiries cross the network unencrypted.",
@@ -213,7 +216,7 @@ def test_the_settings_hide_rejected_values_in_their_own_errors():
 
 def test_broken_rules_refuse_too():
     assert refused(env(region="us-east-1")) == [
-        "INTAKE_REGION: us-east-1 is not a UK region; Acme Law keeps client data in the UK."
+        "INTAKE_REGION: is not a UK region (allowed: eu-west-2, uksouth, ukwest); Acme Law keeps client data in the UK."
     ]
 
 
@@ -222,10 +225,20 @@ def test_a_list_that_is_not_json_is_named():
     assert lines == ['INTAKE_ALLOWED_ORIGINS: is not JSON; write a list such as ["https://intake.acme-law.example"]']
 
 
+def test_a_refused_region_or_origin_is_never_repeated():
+    pasted = "acme-pasted-not-a-real-key"
+    lines = refused(env(region=pasted, allowed_origins=f'["{pasted}"]'))
+    assert lines == [
+        REGION_REFUSED,
+        "INTAKE_ALLOWED_ORIGINS: origin 1 is not https.",
+    ]
+    assert not any(pasted in line for line in lines)
+
+
 def test_the_pilots_environment_is_refused_without_repeating_its_key():
     lines = refused(PILOT_ENVIRONMENT)
     assert lines == ["INTAKE_DATABASE_URL: is not set"]
     fixed = dict(PILOT_ENVIRONMENT, INTAKE_DATABASE_URL=GOOD["INTAKE_DATABASE_URL"])
     lines = refused(fixed)
-    assert len(lines) == 4 and lines[0].startswith("INTAKE_REGION: us-east-1")
+    assert len(lines) == 4 and lines[0].startswith("INTAKE_REGION: is not a UK region")
     assert not any(secret in line for line in lines for secret in SECRETS)

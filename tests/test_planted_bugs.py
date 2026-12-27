@@ -293,12 +293,6 @@ PLANTED = [
         "        try:\n            return await call_next(request)\n        finally:\n            state.in_flight -= 1\n            if state.in_flight == 0:\n                state.idle.set()",
         "        response = await call_next(request)\n        state.in_flight -= 1\n        if state.in_flight == 0:\n            state.idle.set()\n        return response",
     ),
-    (
-        "14",
-        "the stop returns before the work in flight finishes",
-        "await asyncio.wait_for(state.idle.wait(), deadline_s)",
-        "await asyncio.sleep(0)",
-    ),
     ("14", "the stop never marks the service as draining", "    state.draining = True\n", ""),
     (
         "16",
@@ -365,7 +359,6 @@ PLANTED = [
         'str(image).rpartition(":")',
     ),
     ("10", "the base image's pip is left in the final stage", '        "RUN python -m pip uninstall --yes pip",\n', ""),
-    ("10", "an extra line lets .env back in", "if line not in lines and not lets_env_in:", "if line not in lines:"),
     ("10", "a digest with text around it is accepted", 'pattern=rf"^{DIGEST.pattern}$"', "pattern=DIGEST.pattern"),
     (
         "10",
@@ -391,12 +384,6 @@ PLANTED = [
         "anyone may start a drain",
         "if request.client is None or request.client.host not in LOOPBACK:",
         "if False:",
-    ),
-    (
-        "14",
-        "the drain route answers before the drain is over",
-        "left = await drain(state, drain_s)",
-        "asyncio.ensure_future(drain(state, drain_s))\n        left = 0",
     ),
     (
         "14",
@@ -443,12 +430,6 @@ PLANTED = [
         '"RUN python -m pip uninstall --yes pip",\n        "WORKDIR /app",\n        "COPY --from=build /app/packages /app/packages",\n        "COPY intake/ intake/",\n        f"RUN useradd --system --uid {spec.uid} --no-create-home app",',
     ),
     (
-        "10",
-        "an extra .dockerignore line is added twice",
-        "if line not in lines and not lets_env_in:",
-        "if not lets_env_in:",
-    ),
-    (
         "14",
         "checks run without a time limit",
         "async with asyncio.timeout(timeout_s) as limit:",
@@ -466,6 +447,70 @@ PLANTED = [
         "a dependency with no healthcheck is accepted",
         "elif not has_healthcheck(services.get(dependency) or {}):",
         "elif False:",
+    ),
+    (
+        "14",
+        "the drain returns on its first wake",
+        "    while state.in_flight and (left := end - loop.time()) > 0:\n        with contextlib.suppress(TimeoutError):\n            await asyncio.wait_for(state.idle.wait(), left)",
+        "    with contextlib.suppress(TimeoutError):\n        await asyncio.wait_for(state.idle.wait(), end - loop.time())",
+    ),
+    ("14", "an idle drain ends at once", "    await asyncio.sleep(min(settle_s, deadline_s))\n", ""),
+    ("14", "the settle time can outlast the deadline", "min(settle_s, deadline_s)", "settle_s"),
+    (
+        "10",
+        "an extra line is checked before its spaces are taken off",
+        "        line = raw.strip()\n",
+        "        line = raw\n",
+    ),
+    (
+        "12",
+        "a refused origin is repeated",
+        'f"INTAKE_ALLOWED_ORIGINS: origin {number} is not https."',
+        'f"INTAKE_ALLOWED_ORIGINS: {origin} is not https."',
+    ),
+    ("18", "a password in a URL is missed when the name is not a secret's", "or url_secret):", "):"),
+    (
+        "18",
+        "a referenced password in a URL counts as written",
+        "url_secret = password is not None and REFERENCE.fullmatch(password.group(1)) is None",
+        "url_secret = password is not None",
+    ),
+    (
+        "12",
+        "a refused region is repeated",
+        'f"INTAKE_REGION: is not a UK region',
+        'f"INTAKE_REGION: {settings.region} is not a UK region',
+    ),
+    (
+        "14",
+        "the stop returns before the work in flight finishes",
+        "    while state.in_flight and (left := end - loop.time()) > 0:",
+        "    while False and (left := end - loop.time()) > 0:",
+    ),
+    (
+        "10",
+        "an extra line lets .env back in",
+        "if line and line not in lines and not lets_env_in:",
+        "if line and line not in lines:",
+    ),
+    (
+        "10",
+        "an extra .dockerignore line is added twice",
+        "if line and line not in lines and not lets_env_in:",
+        "if line and not lets_env_in:",
+    ),
+    (
+        "14",
+        "the drain route answers before the drain is over",
+        "left = await drain(state, drain_s, settle_s)",
+        "asyncio.ensure_future(drain(state, drain_s, settle_s))\n        left = 0",
+    ),
+    ("14", "the drain token is never checked", "if drain_token is not None and (", "if False and ("),
+    (
+        "14",
+        "a drain with no token header passes the token check",
+        "given is None or not secrets.compare_digest",
+        "given is not None and not secrets.compare_digest",
     ),
 ]
 

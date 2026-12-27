@@ -87,6 +87,7 @@ def test_the_spec_decides_the_user_the_port_the_app_and_the_lock():
         {"port": 80},
         {"digest": "sha256:short"},
         {"digest": "xx sha256:" + "4f" * 32 + " yy"},
+        {"digest": "prefix" + "sha256:" + "4f" * 32},
         {"digest": "sha256:" + "4f" * 32 + "\nUSER root"},
         {"base": "python"},
         {"base": "python:latest"},
@@ -131,6 +132,13 @@ def test_an_extra_line_cannot_let_env_back_in():
         assert excludes_env(text), line
         assert text.splitlines()[:3] == [".env", ".env.*", "!.env.example"]
         assert line not in text.splitlines() and text.endswith("tests\ndocs\n"), line
+
+
+def test_spaces_around_an_extra_line_are_dropped_before_it_is_checked():
+    for line in (" !.env", "!.env ", "\t!.env.production", "  !*  "):
+        text = render_dockerignore((line,))
+        assert excludes_env(text) and text.endswith("tests\n"), repr(line)
+    assert render_dockerignore(("  docs ", "docs", "   ", "")).endswith("tests\ndocs\n")
 
 
 def test_an_extra_line_that_lets_other_files_in_or_keeps_more_out_is_kept():

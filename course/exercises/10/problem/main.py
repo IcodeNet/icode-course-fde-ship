@@ -77,7 +77,8 @@ def render_dockerfile(spec: ImageSpec) -> str:
 
 def render_dockerignore(extra: tuple[str, ...] = ()) -> str:
     """The .dockerignore: the lines of IGNORED in order, then each line of `extra` that is not already there, each
-    ending in a newline.
+    ending in a newline. Each extra line is read without the spaces at either end, as Docker reads it, before any
+    check, and a blank one is left out.
 
     An extra line can never let a .env file back in: a line that starts with `!` is left out when its pattern (after
     a leading `/` or `**/`) starts with `.env`, or matches `.env` or `.env.production` by fnmatch's rules (as `*`

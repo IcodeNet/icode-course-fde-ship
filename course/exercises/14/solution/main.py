@@ -5,6 +5,8 @@ and no cloud account. Run it with `python main.py`.
 """
 
 import asyncio
+import contextlib
+import secrets
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 
@@ -19,7 +21,11 @@ Check = Callable[[], Awaitable[bool]]
 UNCOUNTED = frozenset({"/healthz", "/readyz", "/drain"})
 
 # The addresses of this computer itself (IPv4's and IPv6's loopback). Only a caller inside the container, such as a
-# Kubernetes preStop hook, may start a drain.
+# Kubernetes preStop hook, may start a drain. The service listens on 0.0.0.0 (step 1.1), so the hook's request comes
+# from 127.0.0.1. The check trusts the client address uvicorn gives the app: never run the service with
+# --forwarded-allow-ips='*' (or FORWARDED_ALLOW_IPS=*), which lets any caller name itself 127.0.0.1 in a header, or
+# behind a proxy in the same pod that hides the real caller. Where that cannot be promised, give make_app a drain
+# token too.
 LOOPBACK = frozenset({"127.0.0.1", "::1"})
 
 
@@ -60,25 +66,38 @@ async def readiness(checks: Mapping[str, Check], timeout_s: float) -> dict[str, 
     return {name: await task for name, task in running.items()}
 
 
-async def drain(state: State, deadline_s: float) -> int:
-    """Begin a clean stop: mark the service as draining, so readiness answers 503, then wait until no request is in
-    flight or `deadline_s` seconds pass, whichever comes first. Return how many requests were still in flight at the
-    end: 0 is a clean stop.
+async def drain(state: State, deadline_s: float, settle_s: float = 5.0) -> int:
+    """Begin a clean stop: mark the service as draining, so readiness answers 503, and keep serving.
 
-    The service keeps serving while it drains: requests go on arriving for a few seconds after a stop begins, until
-    every load balancer has heard, and refusing them would turn a deployment into errors for clients. Start it before
-    uvicorn's own shutdown, which stops listening first: from a Kubernetes preStop hook that calls POST /drain, as
-    make_app provides.
+    First wait `settle_s` seconds whatever happens (or `deadline_s`, if that is shorter): requests go on arriving for
+    a few seconds after a stop begins, until every load balancer has heard, and the service must still be listening
+    for them. Then wait until no request is in flight, up to `deadline_s` seconds from the start. Return how many
+    requests were still in flight at the end: 0 is a clean stop.
+
+    The deadline is one fixed time, and `state.in_flight` is looked at again every time `state.idle` wakes the
+    drain: the last request can end and a new one start in the same moment, and the drain must not stop for that.
+
+    Start it before uvicorn's own shutdown, which stops listening first: from a Kubernetes preStop hook that calls
+    POST /drain, as make_app provides.
     """
     state.draining = True
-    try:
-        await asyncio.wait_for(state.idle.wait(), deadline_s)
-    except TimeoutError:
-        pass
+    loop = asyncio.get_running_loop()
+    end = loop.time() + deadline_s
+    await asyncio.sleep(min(settle_s, deadline_s))
+    while state.in_flight and (left := end - loop.time()) > 0:
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(state.idle.wait(), left)
     return state.in_flight
 
 
-def make_app(checks: Mapping[str, Check], state: State, timeout_s: float = 1.0, drain_s: float = 20.0) -> FastAPI:
+def make_app(
+    checks: Mapping[str, Check],
+    state: State,
+    timeout_s: float = 1.0,
+    drain_s: float = 20.0,
+    settle_s: float = 5.0,
+    drain_token: str | None = None,
+) -> FastAPI:
     """The service's app, with its probes, its drain and its count of work in flight. Routes for real work are added
     to it.
 
@@ -87,9 +106,10 @@ def make_app(checks: Mapping[str, Check], state: State, timeout_s: float = 1.0, 
     - GET /readyz: while draining, 503 {"status": "draining"} without running the checks. Otherwise the readiness of
       `checks` with `timeout_s`; if a drain began while they ran, 503 {"status": "draining"} after all. Else
       200 {"status": "ready", "checks": {...}} when every check is "ok", or 503 {"status": "not ready", "checks": ...}.
-    - POST /drain: only from a LOOPBACK address (anyone else gets 403 {"status": "forbidden"}): drain(state, drain_s),
-      then 200 {"status": "drained", "in_flight": <what drain returned>}. It answers once the drain is over, so a
-      preStop hook that calls it waits for the drain.
+    - POST /drain: only from a LOOPBACK address and, when `drain_token` is given, only with that token in the
+      X-Drain-Token header, compared in constant time (anyone else gets 403 {"status": "forbidden"}):
+      drain(state, drain_s, settle_s), then 200 {"status": "drained", "in_flight": <what drain returned>}. It answers
+      once the drain is over, so a preStop hook that calls it waits for the drain.
     - Every other request, draining or not, is served and counted in `state.in_flight` while it runs: `state.idle`
       is cleared while any request is in flight and set when the last one ends, whether it succeeds or raises.
     """
@@ -127,7 +147,12 @@ def make_app(checks: Mapping[str, Check], state: State, timeout_s: float = 1.0, 
     async def start_drain(request: Request) -> JSONResponse:
         if request.client is None or request.client.host not in LOOPBACK:
             return JSONResponse({"status": "forbidden"}, status_code=403)
-        left = await drain(state, drain_s)
+        given = request.headers.get("X-Drain-Token")
+        if drain_token is not None and (
+            given is None or not secrets.compare_digest(given.encode(), drain_token.encode())
+        ):
+            return JSONResponse({"status": "forbidden"}, status_code=403)
+        left = await drain(state, drain_s, settle_s)
         return JSONResponse({"status": "drained", "in_flight": left})
 
     return app
@@ -145,12 +170,12 @@ if __name__ == "__main__":
 
     async def show() -> None:
         state = State()
-        app = make_app({"database": database, "model_host": model_host}, state, timeout_s=0.2)
+        app = make_app({"database": database, "model_host": model_host}, state, timeout_s=0.2, settle_s=1.0)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://intake") as client:
             for path in ("/healthz", "/readyz"):
                 reply = await client.get(path)
                 print(path, reply.status_code, reply.json())
-            reply = await client.post("/drain")  # as a preStop hook would, from inside the container
+            reply = await client.post("/drain")  # as a preStop hook would, from inside the container, after settle_s
             print("/drain", reply.status_code, reply.json())
             reply = await client.get("/readyz")
             print("/readyz", reply.status_code, reply.json())
