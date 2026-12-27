@@ -9,6 +9,7 @@ import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { workshopPorts } from "./ports.mjs";
 import { copyCourse, scratchDir, stateHashes } from "./scratch.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -65,6 +66,19 @@ if (!process.env.ICODE_ENGINE_DIR) {
 }
 const engineDir = process.env.ICODE_ENGINE_DIR ? { ICODE_ENGINE_DIR: resolve(root, process.env.ICODE_ENGINE_DIR) } : {};
 const env = { ...process.env, ...engineDir, XDG_CONFIG_HOME: configHome, APPDATA: configHome };
+// The three ports the workshop it starts will serve on (ports.mjs says what each is): 4317, 4318 and 5173, or the API
+// and sandbox ports that WORKSHOP_API_PORT and WORKSHOP_SANDBOX_PORT in its environment choose.
+const PORTS = workshopPorts(env);
+// Another workshop already on these ports would answer this test instead of the copy it starts, and the test would
+// fail on that workshop's state (such as its track). Say so plainly before starting.
+for (const { port, name } of PORTS) {
+  try {
+    await released(port);
+  } catch {
+    console.error(`Port ${port} (${name}) is already in use, probably by another workshop. Stop it (or wait for it to finish), then run npm run test:browser again.`);
+    process.exit(1);
+  }
+}
 // Its own process group (outside Windows) lets a stuck workshop be killed together with the engine it starts.
 child = spawn(process.execPath, ["icode/run.mjs", "start"], { cwd: scratch, stdio: ["ignore", "pipe", "pipe"], env, detached: process.platform !== "win32" });
 closed = once(child, "close");
@@ -81,10 +95,12 @@ async function ready(url) {
   }
   throw new Error("Workshop did not start:\n" + logs);
 }
+// until() checks, then pauses this long before the next try, so a number of tries is a time: 300 tries are about 30 s.
+const POLL_MS = 100;
 async function until(check, message, attempts = 300) {
   for (let i = 0; i < attempts; i++) {
     if (await check()) return;
-    await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, POLL_MS));
   }
   throw new Error(message);
 }
@@ -113,12 +129,32 @@ try {
   const chooser = page.getByRole("heading", { name: "Choose your track" });
   const expandAll = page.getByRole("button", { name: "Expand all modules" }).first();
   await chooser.or(expandAll).first().waitFor();
-  if (await chooser.isVisible()) {
-    await page.locator('button.track-card[data-track="python"]').click();
-    await chooser.waitFor({ state: "detached" });
-  }
-  const selected = JSON.parse(await readFile(join(scratch, ".workshop/track.json"), "utf8").catch(() => "{}")).selected;
-  assert.equal(selected, "python", "the browser test runs the Python track, and the workshop records it (npm run track python)");
+  // The outline can appear a moment before the chooser does, and the workshop writes track.json just after a track is
+  // chosen. So for up to TRACK_WAIT_MS (5 seconds): choose Python whenever the chooser shows, until track.json records
+  // a track. When none is recorded in time, that reason is kept and shown with the failure below.
+  const TRACK_WAIT_MS = 5000;
+  const recordedTrack = async () =>
+    JSON.parse(await readFile(join(scratch, ".workshop/track.json"), "utf8").catch(() => "{}")).selected;
+  // Each click and wait gets only what is left of those 5 seconds, so one stuck try cannot outlast them.
+  const deadline = Date.now() + TRACK_WAIT_MS;
+  const left = () => Math.max(1, deadline - Date.now());
+  const trackWait = await until(
+    async () => {
+      if (Date.now() >= deadline) throw new Error(`the workshop did not record a track within ${TRACK_WAIT_MS / 1000} seconds`);
+      if (await chooser.isVisible()) {
+        await page.locator('button.track-card[data-track="python"]').click({ timeout: left() });
+        await chooser.waitFor({ state: "detached", timeout: left() });
+      }
+      return (await recordedTrack()) !== undefined;
+    },
+    `the workshop did not record a track within ${TRACK_WAIT_MS / 1000} seconds`,
+    TRACK_WAIT_MS / POLL_MS,
+  ).then(
+    () => null,
+    (error) => error,
+  );
+  const selected = await recordedTrack();
+  assert.equal(selected, "python", `the browser test runs the Python track, and the workshop records it (npm run track python)${trackWait ? `: ${trackWait.message}` : ""}`);
 
   // Modules start collapsed; open them all so every step is in the sidebar.
   await expandAll.click();
@@ -179,8 +215,8 @@ try {
 } finally {
   await stopAll();
 }
-for (const port of [4317, 5173]) await released(port);
-evidence.push("Stopping the workshop releases ports 4317 and 5173");
+for (const { port } of PORTS) await released(port);
+evidence.push(`Stopping the workshop releases ports ${PORTS.map(({ port }) => port).join(", ").replace(/, (?=\d+$)/, " and ")}`);
 assert.deepEqual(await stateHashes(learnerState), learnerStateBefore, "the learner's .workshop (playgrounds, backups, progress) must not change");
 evidence.push("The learner's .workshop is unchanged");
 await writeFile(join(root, "acceptance-results/browser.json"), JSON.stringify({ evidence }, null, 2) + "\n");

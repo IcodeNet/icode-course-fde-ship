@@ -1,10 +1,10 @@
 // Unit tests for the link checker, with the Learn MCP server and HTTP mocked. Nothing here touches the network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FAILING, OPEN_GATE, isClassic, isSignIn, issueBody, KNOWN_SIGN_IN, planFixes, retiredNotice, anchorsOf, checkAll, checkHttp, checkLearn, createGate, learnSection, pageTitle, titleFits, titleWords, extractLinks, learnMcp, proposeReplacement, retryAfterMs, rewriteLink, samePage, slug, withRetry } from "./check-links.mjs";
+import { FAILING, OPEN_GATE, isClassic, isSignIn, issueBody, KNOWN_SIGN_IN, planFixes, retiredNotice, anchorsOf, checkAll, checkHttp, checkLearn, localTarget, THIS_REPO, trackedFiles, createGate, learnSection, pageTitle, titleFits, titleWords, extractLinks, learnMcp, proposeReplacement, retryAfterMs, rewriteLink, samePage, slug, withRetry } from "./check-links.mjs";
 
 const noWait = (fn) => withRetry(fn, { attempts: 3, wait: async () => {} });
 const response = (status, { headers = {}, body = "", url = "" } = {}) => ({
@@ -425,4 +425,50 @@ test("a known sign-in link stays out of the nightly issue; any other sign-in res
   // Next to a real finding, the expected one is still left out.
   const body = issueBody({ results: [signIn(chooser, 73), signIn("https://portal.example.com/", 12)], proposals: [], manual: [] });
   assert.ok(body.includes("- sign-in: https://portal.example.com/ ") && !body.includes(chooser), body);
+});
+
+test("a link to this repository's own file on main is ok when git tracks it in the checkout, without a fetch", async () => {
+  const root = mkdtempSync(join(tmpdir(), "links-local-"));
+  mkdirSync(join(root, "docs"));
+  writeFileSync(join(root, "docs", "course-plan.md"), "# Plan\n");
+  // A file a CI step writes, which .gitignore leaves out: it is in the folder, but GitHub does not serve it.
+  writeFileSync(join(root, "canary.txt"), "canary\n");
+  // A link inside the tree that leads to a folder outside it.
+  const outside = mkdtempSync(join(tmpdir(), "links-outside-"));
+  writeFileSync(join(outside, "f.md"), "# Outside\n");
+  symlinkSync(outside, join(root, "docs", "link"), "junction");
+  const tracked = new Set(["docs/course-plan.md", "docs/link/f.md"]);
+  const repo = "https://github.com/IcodeNet/example-course";
+  const local = (href) => localTarget(href, { repo, root, tracked });
+  assert.equal(local(repo + "/blob/main/docs/course-plan.md"), "docs/course-plan.md");
+  assert.equal(local(repo + "/blob/main/docs/course-plan.md#module-2"), "docs/course-plan.md");
+  // The repository part is read in any case, as GitHub reads it; the branch must be exactly "main".
+  assert.equal(local("https://github.com/icodenet/EXAMPLE-course/blob/main/docs/course-plan.md"), "docs/course-plan.md");
+  assert.equal(local(repo + "/blob/MAIN/docs/course-plan.md"), null);
+  // A file the tree does not have, an untracked file, another branch, another repository, a path out of the tree and
+  // a link whose real location is outside it are all fetched as usual.
+  assert.equal(local(repo + "/blob/main/docs/missing.md"), null);
+  assert.equal(local(repo + "/blob/main/canary.txt"), null);
+  assert.equal(local(repo + "/blob/other/docs/course-plan.md"), null);
+  assert.equal(local("https://github.com/IcodeNet/another-course/blob/main/docs/course-plan.md"), null);
+  assert.equal(local(repo + "/blob/main/..%2F..%2Fetc%2Fpasswd"), null);
+  assert.equal(local(repo + "/blob/main/docs/link/f.md"), null);
+  const fetched = [];
+  const fetchImpl = async (url) => (fetched.push(url), response(404, { url }));
+  const links = [
+    { url: repo + "/blob/main/docs/course-plan.md", file: "README.md", line: 1 },
+    { url: repo + "/blob/main/docs/missing.md", file: "README.md", line: 2 },
+  ];
+  const [found, missing] = await checkAll(links, { mcp: fakeMcp({}), fetchImpl, retry: noWait, headGate: OPEN_GATE, repo, root, tracked });
+  assert.equal(found.status, "ok");
+  assert.match(found.detail, /^local: docs\/course-plan\.md/);
+  assert.equal(missing.status, "dead");
+  assert.deepEqual(fetched, [repo + "/blob/main/docs/missing.md"]);
+  assert.match(THIS_REPO, /^https:\/\/github\.com\/IcodeNet\//);
+});
+
+test("the tracked files come from git, so this repository's own scripts are tracked and an untracked file is not", () => {
+  const tracked = trackedFiles();
+  assert.ok(tracked.has("scripts/check-links.mjs"));
+  assert.ok(!tracked.has("canary.txt"));
 });

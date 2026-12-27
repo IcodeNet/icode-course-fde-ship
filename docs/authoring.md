@@ -14,7 +14,7 @@ course/
     README.md              the lesson
     problem/               failing starter (main.py), tests (test_main.py), pytest.ini, given files (recorded files such as `pilot.json`)
     solution/              passing solution, the same tests, pytest.ini and given files
-  icode/                   runner scripts, the Python environment (python-env.mjs) and the engine pin (engine.json)
+  icode/                   runner scripts, the Python environment (python-env.mjs, with lock_check.py, which checks the installed versions against requirements.lock) and the engine pin (engine.json)
 pyproject.toml             the course's libraries and tools, pinned exactly, and the ruff settings for the repository
 requirements.lock          every Python package, pinned; `npm run setup` installs it into course/.venv
 tests/                     the repository's own tests: pins, step shape, library behaviour and planted bugs

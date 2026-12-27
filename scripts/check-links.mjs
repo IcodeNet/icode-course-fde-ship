@@ -6,6 +6,9 @@
 //   its canonical URL, and #anchors must match a heading of the fetched page.
 // - aka.ms and other hosts: HEAD (GET when HEAD is refused), following redirects.
 // - Hosts in scripts/link-allowlist.json (sign-in-only or known-flaky) are skipped.
+// - A link to a file of this repository on main (https://github.com/IcodeNet/icode-course-fde-ship/blob/main/<path>) is ok when
+//   git tracks <path> in the checked-out tree, without fetching it: a pull request that adds the file can link to it
+//   before it is on GitHub's main.
 // - Every network call is retried with exponential backoff, so a transient error doesn't fail a build.
 //
 // Usage:
@@ -16,8 +19,9 @@
 //                                                      for dead ones (microsoft_docs_search); writes the proposals
 //                                                      into the report. Never commits.
 // Exit code: 1 when a link is dead, its anchor is missing or it can't be checked; redirects alone don't fail.
-import { readFileSync, readdirSync, statSync, writeFileSync, existsSync } from "node:fs";
-import { join, relative, resolve, dirname } from "node:path";
+import { spawnSync } from "node:child_process";
+import { readFileSync, readdirSync, realpathSync, statSync, writeFileSync, existsSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MCP_ENDPOINT = "https://learn.microsoft.com/api/mcp";
@@ -25,6 +29,8 @@ export const LEARN_HOST = "learn.microsoft.com";
 /** What microsoft_docs_fetch answers for a page it can't retrieve. */
 export const NOT_FOUND = /could not be retrieved|404|not found/i;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+/** This repository on GitHub. Its own `blob/main/...` links are checked against the checked-out tree (localTarget). */
+export const THIS_REPO = "https://github.com/IcodeNet/icode-course-fde-ship";
 const SKIP_DIRS = new Set(["node_modules", ".icode", ".workshop", ".git", "acceptance-results", "playwright-report"]);
 
 // ---------------------------------------------------------------- collect
@@ -272,6 +278,48 @@ export function learnMcp({ endpoint = MCP_ENDPOINT, fetchImpl = fetch, timeoutMs
 
 // ---------------------------------------------------------------- checks
 
+const trackedCache = new Map();
+/** The files git tracks in the checkout at `root` (`git ls-files`), as a set of paths with "/"; empty without git. */
+export function trackedFiles(root = ROOT) {
+  if (!trackedCache.has(root)) {
+    const result = spawnSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" });
+    trackedCache.set(root, new Set(result.status === 0 ? result.stdout.split("\0").filter(Boolean) : []));
+  }
+  return trackedCache.get(root);
+}
+
+/**
+ * For a link to a file of this repository on main (`<THIS_REPO>/blob/main/<path>`), the path of that file when git
+ * tracks it in the checkout at `root`; otherwise null. The repository part of the link may be in any case, as GitHub
+ * reads it, but "blob/main" must be exact, because branch names are case-sensitive. An untracked file (one a CI step
+ * wrote, or one .gitignore leaves out) is not local, and neither is a path whose real location, after following
+ * links, is outside the tree.
+ */
+export function localTarget(href, { repo = THIS_REPO, root = ROOT, tracked = trackedFiles(root) } = {}) {
+  let url, base;
+  try {
+    url = new URL(href);
+    base = new URL(repo);
+  } catch {
+    return null;
+  }
+  if (url.host.toLowerCase() !== base.host.toLowerCase()) return null;
+  const repoPath = base.pathname.replace(/\/$/, "");
+  const branch = "/blob/main/";
+  if (url.pathname.slice(0, repoPath.length).toLowerCase() !== repoPath.toLowerCase()) return null;
+  if (url.pathname.slice(repoPath.length, repoPath.length + branch.length) !== branch) return null;
+  let path;
+  try {
+    path = decodeURIComponent(url.pathname.slice(repoPath.length + branch.length)).replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+  if (!path || !tracked.has(path) || !existsSync(resolve(root, path))) return null;
+  const inside = relative(realpathSync(root), realpathSync(resolve(root, path)));
+  if (!inside || inside.startsWith("..") || isAbsolute(inside)) return null;
+  return path;
+}
+
 /**
  * One Learn link: exists (microsoft_docs_fetch), not moved (HEAD without following redirects, locale changes ignored),
  * and its #anchor is a heading of the page. A 429 or 5xx HEAD is retried (honouring Retry-After); a HEAD that still
@@ -417,7 +465,7 @@ export async function proposeReplacement(link, { mcp, retry = withRetry }) {
 }
 
 /** Check links with a small concurrency limit; identical URLs are checked once. */
-export async function checkAll(links, { allow = [], mcp, fetchImpl = fetch, retry = withRetry, retryHead = headRetry, headGate = createGate(), concurrency = 4, titles = {} } = {}) {
+export async function checkAll(links, { allow = [], mcp, fetchImpl = fetch, retry = withRetry, retryHead = headRetry, headGate = createGate(), concurrency = 4, titles = {}, repo = THIS_REPO, root = ROOT, tracked } = {}) {
   const byUrl = new Map();
   for (const l of links) if (!byUrl.has(l.url)) byUrl.set(l.url, l);
   const results = new Map();
@@ -425,7 +473,9 @@ export async function checkAll(links, { allow = [], mcp, fetchImpl = fetch, retr
   const worker = async () => {
     for (let link; (link = queue.shift()); ) {
       const host = new URL(link.url).host;
-      if (allow.some((h) => host === h || host.endsWith("." + h))) results.set(link.url, { ...link, status: "skipped", detail: "allowlisted host" });
+      const local = localTarget(link.url, { repo, root, ...(tracked ? { tracked } : {}) });
+      if (local) results.set(link.url, { ...link, status: "ok", detail: `local: ${local} is in the checked-out tree` });
+      else if (allow.some((h) => host === h || host.endsWith("." + h))) results.set(link.url, { ...link, status: "skipped", detail: "allowlisted host" });
       else if (host === LEARN_HOST) results.set(link.url, await checkLearn(link, { mcp, fetchImpl, retry, retryHead, headGate, titles }).catch((e) => ({ ...link, status: "error", detail: e.message })));
       else results.set(link.url, await checkHttp(link, { fetchImpl, retry }));
     }
