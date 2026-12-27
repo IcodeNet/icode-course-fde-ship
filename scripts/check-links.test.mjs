@@ -445,6 +445,11 @@ test("with --local-same-repo, a link to this repository's own file on main is ok
   // The repository part is read in any case, as GitHub reads it; the branch must be exactly "main".
   assert.equal(local("https://github.com/icodenet/EXAMPLE-course/blob/main/docs/course-plan.md"), "docs/course-plan.md");
   assert.equal(local(repo + "/blob/MAIN/docs/course-plan.md"), null);
+  // Only the plain https form counts: another scheme, a user name or password, or a query is fetched as usual.
+  assert.equal(local("http://github.com/IcodeNet/example-course/blob/main/docs/course-plan.md"), null);
+  assert.equal(local("https://user@github.com/IcodeNet/example-course/blob/main/docs/course-plan.md"), null);
+  assert.equal(local("https://user:pass@github.com/IcodeNet/example-course/blob/main/docs/course-plan.md"), null);
+  assert.equal(local(repo + "/blob/main/docs/course-plan.md?plain=1"), null);
   // A file the tree does not have, an untracked file, another branch, another repository, a path out of the tree and
   // a link whose real location is outside it are all fetched as usual.
   assert.equal(local(repo + "/blob/main/docs/missing.md"), null);
@@ -479,3 +484,13 @@ test("the tracked files come from git, so this repository's own scripts are trac
   assert.ok(tracked.has("scripts/check-links.mjs"));
   assert.ok(!tracked.has("canary.txt"));
 });
+
+test("links.yml turns on --local-same-repo only in the changed-files step, and only for a pull request into main", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/links.yml", import.meta.url), "utf8");
+  const uses = workflow.split("\n").filter((line) => line.includes("--local-same-repo"));
+  assert.deepEqual(uses.map((line) => line.trim()), ['if [ "$BASE_REF" = "main" ]; then local="--local-same-repo"; fi']);
+  // The nightly and full sweeps run without it, so they fetch every published GitHub URL.
+  assert.match(workflow, /node scripts\/check-links\.mjs --files "\$files" \$local --report links-changed\.json/);
+  assert.match(workflow, /node scripts\/check-links\.mjs --report links-full\.json/);
+});
+

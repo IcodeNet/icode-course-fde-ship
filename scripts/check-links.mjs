@@ -296,7 +296,7 @@ export function trackedFiles(root = ROOT) {
  * tracks it in the checkout at `root`; otherwise null. The repository part of the link may be in any case, as GitHub
  * reads it, but "blob/main" must be exact, because branch names are case-sensitive. An untracked file (one a CI step
  * wrote, or one .gitignore leaves out) is not local, and neither is a path whose real location, after following
- * links, is outside the tree.
+ * links, is outside the tree. The link must be https, with no user name, password or query; anything else is fetched.
  */
 export function localTarget(href, { repo = THIS_REPO, root = ROOT, tracked = trackedFiles(root) } = {}) {
   let url, base;
@@ -306,6 +306,8 @@ export function localTarget(href, { repo = THIS_REPO, root = ROOT, tracked = tra
   } catch {
     return null;
   }
+  // Only the plain published form counts: https, no user name or password, no query. Anything else is fetched.
+  if (url.protocol !== "https:" || url.username || url.password || url.search) return null;
   if (url.host.toLowerCase() !== base.host.toLowerCase()) return null;
   const repoPath = base.pathname.replace(/\/$/, "");
   const branch = "/blob/main/";
