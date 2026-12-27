@@ -427,7 +427,7 @@ test("a known sign-in link stays out of the nightly issue; any other sign-in res
   assert.ok(body.includes("- sign-in: https://portal.example.com/ ") && !body.includes(chooser), body);
 });
 
-test("a link to this repository's own file on main is ok when git tracks it in the checkout, without a fetch", async () => {
+test("with --local-same-repo, a link to this repository's own file on main is ok when git tracks it, without a fetch", async () => {
   const root = mkdtempSync(join(tmpdir(), "links-local-"));
   mkdirSync(join(root, "docs"));
   writeFileSync(join(root, "docs", "course-plan.md"), "# Plan\n");
@@ -459,9 +459,16 @@ test("a link to this repository's own file on main is ok when git tracks it in t
     { url: repo + "/blob/main/docs/course-plan.md", file: "README.md", line: 1 },
     { url: repo + "/blob/main/docs/missing.md", file: "README.md", line: 2 },
   ];
-  const [found, missing] = await checkAll(links, { mcp: fakeMcp({}), fetchImpl, retry: noWait, headGate: OPEN_GATE, repo, root, tracked });
+  const options = { mcp: fakeMcp({}), fetchImpl, retry: noWait, headGate: OPEN_GATE, repo, root, tracked };
+  // Without --local-same-repo (a sweep), even a tracked file of this repository is fetched, so a dead one is caught.
+  const swept = await checkAll(links, options);
+  assert.deepEqual(fetched, links.map((l) => l.url));
+  assert.deepEqual(swept.map((r) => r.status), ["dead", "dead"]);
+  fetched.length = 0;
+  // With it (the pull request job), the tracked file is ok without a fetch.
+  const [found, missing] = await checkAll(links, { ...options, localSameRepo: true });
   assert.equal(found.status, "ok");
-  assert.match(found.detail, /^local: docs\/course-plan\.md/);
+  assert.match(found.detail, /^local: git tracks docs\/course-plan\.md/);
   assert.equal(missing.status, "dead");
   assert.deepEqual(fetched, [repo + "/blob/main/docs/missing.md"]);
   assert.match(THIS_REPO, /^https:\/\/github\.com\/IcodeNet\//);

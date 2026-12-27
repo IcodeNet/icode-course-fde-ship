@@ -128,6 +128,12 @@ describe("local-model", () => {
     expect(ollamaEnv({ SystemRoot: "C:\\Windows" }, "darwin")).toEqual({});
   });
 
+  it("passes the folders where the graphics-card libraries are, on Linux and on macOS", () => {
+    const libraries = { LD_LIBRARY_PATH: "/usr/local/lib/ollama", DYLD_LIBRARY_PATH: "/opt/lib" };
+    expect(ollamaEnv(libraries, "linux")).toEqual(libraries);
+    expect(ollamaEnv(libraries, "darwin")).toEqual(libraries);
+  });
+
   it("passes the certificate and graphics-card settings, and no credential even under an OLLAMA_ name", () => {
     const kept = { SSL_CERT_FILE: "/etc/ssl/proxy.pem", SSL_CERT_DIR: "/etc/ssl/certs", CUDA_VISIBLE_DEVICES: "-1", ROCR_VISIBLE_DEVICES: "0", OLLAMA_HOST: "127.0.0.1:11434" };
     const credentials = { OLLAMA_API_KEY: "test-not-real", OLLAMA_AUTH_TOKEN: "test-not-real", OLLAMA_PASSWORD: "x" };

@@ -48,7 +48,8 @@ jobs:
           files=$(git diff --name-only --diff-filter=AMR "origin/$BASE_REF...HEAD" -- '*.md' | paste -sd, -)
           echo "Changed markdown: ${files:-none}"
           if [ -z "$files" ]; then echo "No changed markdown files."; exit 0; fi
-          node scripts/check-links.mjs --files "$files" --report links-changed.json
+          # A file this pull request adds is not on GitHub's main yet: its own tracked files count as found (local).
+          node scripts/check-links.mjs --files "$files" --local-same-repo --report links-changed.json
       - name: Full sweep when the checker itself changes (informational)
         if: always()
         continue-on-error: true

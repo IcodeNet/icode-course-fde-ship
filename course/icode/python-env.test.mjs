@@ -52,7 +52,7 @@ describe("python-env", () => {
 
   // These run the course's own Python, so they need `npm run setup` first, as CI does before `npm run test:tools`.
   describe.skipIf(!existsSync(venvPython()))("the check of the installed packages against requirements.lock", () => {
-    it("passes for the environment that setup made", () => {
+    it("passes for the environment that setup creates", () => {
       const result = lockCheck();
       expect(result.failures).toEqual([]);
       expect(result.ok).toBe(true);

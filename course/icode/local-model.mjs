@@ -45,12 +45,13 @@ export function installHelp(platform = process.platform) {
 /**
  * The variables Ollama is given. An allow-list: only what Ollama needs to find its programs, its home folder and its
  * models, a temporary folder, Windows' own folder, Ollama's settings (OLLAMA_*), the proxy settings, the certificates
- * a proxy may need (SSL_CERT_FILE, SSL_CERT_DIR: the server does the downloads), and which graphics cards it may use
- * (CUDA_VISIBLE_DEVICES and the like). Everything else stays out, so no key or token reaches it, whatever its name
+ * a proxy may need (SSL_CERT_FILE, SSL_CERT_DIR: the server does the downloads), where its graphics-card libraries
+ * are (LD_LIBRARY_PATH on Linux, which Ollama's install uses for CUDA and ROCm, and DYLD_LIBRARY_PATH on macOS), and
+ * which graphics cards it may use (CUDA_VISIBLE_DEVICES and the like). Everything else stays out, so no key or token reaches it, whatever its name
  * (ANTHROPIC_API_KEY, GITHUB_TOKEN). The server keeps running in the background with what it was given.
  */
 const OLLAMA_NEEDS =
-  /^(PATH|HOME|USERPROFILE|TMP|TEMP|TMPDIR|OLLAMA_[A-Z0-9_]+|(HTTP|HTTPS|ALL|NO)_PROXY|(http|https|all|no)_proxy|SSL_CERT_FILE|SSL_CERT_DIR|CUDA_VISIBLE_DEVICES|ROCR_VISIBLE_DEVICES|HIP_VISIBLE_DEVICES|GPU_DEVICE_ORDINAL|GGML_VK_VISIBLE_DEVICES|HSA_OVERRIDE_GFX_VERSION)$/;
+  /^(PATH|HOME|USERPROFILE|TMP|TEMP|TMPDIR|OLLAMA_[A-Z0-9_]+|(HTTP|HTTPS|ALL|NO)_PROXY|(http|https|all|no)_proxy|SSL_CERT_FILE|SSL_CERT_DIR|LD_LIBRARY_PATH|DYLD_LIBRARY_PATH|CUDA_VISIBLE_DEVICES|ROCR_VISIBLE_DEVICES|HIP_VISIBLE_DEVICES|GPU_DEVICE_ORDINAL|GGML_VK_VISIBLE_DEVICES|HSA_OVERRIDE_GFX_VERSION)$/;
 // A credential is never passed, even under an OLLAMA_ name: OLLAMA_API_KEY signs a client in to ollama.com, and a
 // server started here would keep it until it stops.
 const CREDENTIAL = /KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH/i;

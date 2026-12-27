@@ -6,15 +6,18 @@
 //   its canonical URL, and #anchors must match a heading of the fetched page.
 // - aka.ms and other hosts: HEAD (GET when HEAD is refused), following redirects.
 // - Hosts in scripts/link-allowlist.json (sign-in-only or known-flaky) are skipped.
-// - A link to a file of this repository on main (https://github.com/IcodeNet/icode-course-fde-ship/blob/main/<path>) is ok when
-//   git tracks <path> in the checked-out tree, without fetching it: a pull request that adds the file can link to it
-//   before it is on GitHub's main.
+// - With --local-same-repo (the pull request job only), a link to a file of this repository on main
+//   (https://github.com/IcodeNet/icode-course-fde-ship/blob/main/<path>) is ok when git tracks <path> in the checked-out tree, without
+//   fetching it: a pull request that adds the file can link to it before it is on GitHub's main. Without the flag
+//   (the nightly sweep, a sweep by hand) every published GitHub URL is fetched, so a dead one is caught.
 // - Every network call is retried with exponential backoff, so a transient error doesn't fail a build.
 //
 // Usage:
 //   node scripts/check-links.mjs                       every link in the course
 //   node scripts/check-links.mjs --files a.md,b.md     only these files (the PR job passes the changed files)
 //   node scripts/check-links.mjs --report out.json     also write a JSON report
+//   node scripts/check-links.mjs --local-same-repo     accept this repository's own tracked files on main without a
+//                                                      fetch (the pull request job passes it with --files)
 //   node scripts/check-links.mjs --fix                 rewrite moved Learn links in place and propose replacements
 //                                                      for dead ones (microsoft_docs_search); writes the proposals
 //                                                      into the report. Never commits.
@@ -465,7 +468,7 @@ export async function proposeReplacement(link, { mcp, retry = withRetry }) {
 }
 
 /** Check links with a small concurrency limit; identical URLs are checked once. */
-export async function checkAll(links, { allow = [], mcp, fetchImpl = fetch, retry = withRetry, retryHead = headRetry, headGate = createGate(), concurrency = 4, titles = {}, repo = THIS_REPO, root = ROOT, tracked } = {}) {
+export async function checkAll(links, { allow = [], mcp, fetchImpl = fetch, retry = withRetry, retryHead = headRetry, headGate = createGate(), concurrency = 4, titles = {}, localSameRepo = false, repo = THIS_REPO, root = ROOT, tracked } = {}) {
   const byUrl = new Map();
   for (const l of links) if (!byUrl.has(l.url)) byUrl.set(l.url, l);
   const results = new Map();
@@ -473,8 +476,9 @@ export async function checkAll(links, { allow = [], mcp, fetchImpl = fetch, retr
   const worker = async () => {
     for (let link; (link = queue.shift()); ) {
       const host = new URL(link.url).host;
-      const local = localTarget(link.url, { repo, root, ...(tracked ? { tracked } : {}) });
-      if (local) results.set(link.url, { ...link, status: "ok", detail: `local: ${local} is in the checked-out tree` });
+      // Off unless asked for (--local-same-repo): a sweep fetches every link, this repository's own included.
+      const local = localSameRepo && localTarget(link.url, { repo, root, ...(tracked ? { tracked } : {}) });
+      if (local) results.set(link.url, { ...link, status: "ok", detail: `local: git tracks ${local} in this checkout` });
       else if (allow.some((h) => host === h || host.endsWith("." + h))) results.set(link.url, { ...link, status: "skipped", detail: "allowlisted host" });
       else if (host === LEARN_HOST) results.set(link.url, await checkLearn(link, { mcp, fetchImpl, retry, retryHead, headGate, titles }).catch((e) => ({ ...link, status: "error", detail: e.message })));
       else results.set(link.url, await checkHttp(link, { fetchImpl, retry }));
@@ -575,7 +579,7 @@ async function main(argv) {
   const titles = existsSync(titlesFile) ? JSON.parse(readFileSync(titlesFile, "utf8")).titles ?? {} : {};
   const links = files.flatMap((f) => extractLinks(readFileSync(f, "utf8"), f));
   const mcp = learnMcp();
-  const results = await checkAll(links, { allow, mcp, titles });
+  const results = await checkAll(links, { allow, mcp, titles, localSameRepo: argv.includes("--local-same-repo") });
   const report = { checkedAt: new Date().toISOString(), files: files.map((f) => relative(ROOT, f)), results: results.map((r) => ({ ...r, file: relative(ROOT, r.file) })), fixes: [], manual: [], proposals: [] };
   if (argv.includes("--fix")) {
     const plan = planFixes(results);
