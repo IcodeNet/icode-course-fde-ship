@@ -40,7 +40,7 @@ A plan has seven parts: **problem**, **goal**, **main terms**, **before** (what 
 - **Before:** simple Python. Homer AI helps, and is not required.
 - **Lessons:** Module 0, the opening, with a first small exercise that shows the problem. Then how a model picks its next word → zero-shot → few-shot → chain-of-thought → self-consistency → templates → grounded answers → roles and code → measuring.
 - **Ends with:** a score that shows which of two prompts is better.
-- **Next:** LangChain and LangGraph uses the templates. AI Agents and Evals builds on the scoring.
+- **Next:** [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) uses the templates. [AI Agents and Evals](https://github.com/IcodeNet/icode-course-agents-evals) builds on the scoring.
 
 ### Example 2: a course in the middle of the path
 **Request:** "A course on classic machine learning and text analysis."

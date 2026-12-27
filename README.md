@@ -1,5 +1,11 @@
 # iCode Academy course template
 
+**This repository will hold course 7 of the forward deployed AI engineer track, Ship it in the customer's environment.** Until its first module is written, it holds the course template below.
+
+- **Goal:** run an AI system where the customer runs things: in containers, deployed to the customer's cloud, with secrets, sign-in and data kept where the customer requires.
+- **What we build:** a law firm's client intake assistant, the first version of [icode-law-intake-assistant](https://github.com/IcodeNet/icode-law-intake-assistant).
+- **Why:** a law firm cannot send client data to a service it does not control. At the end you can show an employer or a customer an AI system deployed inside their own environment and handed over to their team.
+
 The starting point for every iCode Academy course. A course made from this template runs in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop): each step teaches a concept, checks understanding with explained questions, then proves it hands-on with a failing starter, tests and a reference solution.
 
 The template holds:
