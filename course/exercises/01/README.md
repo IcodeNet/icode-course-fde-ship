@@ -73,11 +73,11 @@ How they differ:
 
 **What the firm's IT team reads first.** Acme Law's IT manager will not run anything they cannot read. The first thing they open is the pilot's [Dockerfile](https://docs.docker.com/reference/dockerfile/), the recipe for its container image. Each line is an **instruction**: a keyword such as `FROM` (the image to start from), `COPY` (files from your folder into the image), `ENV` (a setting baked into the image), `ARG` (a value used only while the image is built), `USER` (who the service runs as) and `CMD` (the command that starts it). A line that ends with `\` carries on onto the next one. Five things in a Dockerfile make an IT team refuse it, and each has a reason:
 
-1. **A base image with no version.** `FROM python` and `FROM python:latest` mean "whatever is newest today". Next month the same Dockerfile builds a different image, and nobody chose the change. A tag such as `python:3.12-slim` names one version, and a digest (`@sha256:…`, a fingerprint of the exact image) names one exact build. Careful: in `registry.acme-law.example:5000/python` the `:5000` is the registry's port, not a tag.
+1. **A base image with no version.** `FROM python` and `FROM python:latest` mean "whatever is newest today": a different Python, even a different major version, next month, and nobody chose the change. A tag such as `python:3.12-slim` is better, and it is still not exact. Tags are mutable: the publisher moves `3.12-slim` to each new patch release and security rebuild, so it selects a *series* (Python 3.12, slim), not one image. Only a **digest** (`python:3.12-slim@sha256:…`, a fingerprint of the image's exact contents) pins the exact image you tested, and a build from it is the same every time. In production, pin the base image by digest, as [Docker's best practices](https://docs.docker.com/build/building/best-practices/#pin-base-image-versions) advise, and let a tool such as Renovate (which this repository already uses for its own updates) propose each new digest as a reviewed change; Module 1 does that. This step's check is the IT team's first, weaker rule: a tag that names a series is accepted, `latest` and no tag are not. Careful: in `registry.acme-law.example:5000/python` the `:5000` is the registry's port, not a tag.
 2. **A secret in `ENV` or `ARG`.** Every `ENV` value is stored in the image, and anyone who can pull the image can read it with `docker inspect`. `ARG` values are not set when the container runs, but the image's history keeps them, so [Docker's own guide](https://docs.docker.com/build/building/secrets/) says to pass a secret to a build as a **build secret** instead. Module 3 keeps the service's secrets in a secret store.
 3. **`COPY . .` with nothing kept out.** `COPY .` copies the whole folder, including a `.env` file of local settings and keys. A [`.dockerignore` file](https://docs.docker.com/build/concepts/context/#dockerignore-files) lists what stays out. Its last line that matches a file decides, and a line starting with `!` lets the file back in, so `.env*` followed by `!.env` lets `.env` in again.
 4. **A service that listens on `127.0.0.1`.** `127.0.0.1`, also called `localhost`, is the computer's own address. Inside a container it is the container's own address, so nothing outside can reach the service. [uvicorn's default host is `127.0.0.1`](https://uvicorn.dev/settings/); in a container the service listens on `0.0.0.0` (every address the container has), and the network rules of Module 5 decide who may connect.
-5. **A service that runs as root.** Without a `USER` instruction a container runs as root, the all-powerful user, so a flaw in the service hands an attacker root inside the container. [Docker's best practices](https://docs.docker.com/build/building/best-practices/#user) say to run as a user with no special rights. Only the last stage of a Dockerfile (everything after the last `FROM`) becomes the image, so its last `USER` is the one that counts.
+5. **A service that runs as root.** Without a `USER` instruction a container runs as root, the all-powerful user, so a flaw in the service hands an attacker root inside the container. [Docker's best practices](https://docs.docker.com/build/building/best-practices/#user) say to run as a user with no special rights. Only the last stage of a Dockerfile (everything after the last `FROM`) becomes the image, so the user that counts is the final stage's. A stage built from an earlier stage (`FROM base`, after `FROM python:3.12-slim AS base`) starts with that stage's user; a stage built from an image starts with none, which means root; each `USER` in the stage then changes it.
 
 ## Check questions
 
@@ -117,8 +117,8 @@ options:
   - The build fails, because latest is not a real tag
 answer: The same Dockerfile builds a different image whenever a new Python image is published, so a release can change without anyone choosing it
 explanation: >-
-  latest is just a tag that moves. A version tag such as 3.12-slim, or better a digest, means the image you tested is
-  the image you ship.
+  latest is just a tag that moves. A version tag such as 3.12-slim moves too, but only within one series of patch
+  releases; a digest is the only reference that means the image you tested is exactly the image you ship.
 ```
 
 ```question
@@ -150,7 +150,7 @@ explanation: >-
 Before the lessons, read the pilot's Dockerfile the way Acme Law's IT manager will. `main.py` holds `PILOT_DOCKERFILE`, the Dockerfile the pilot left behind, and `PILOT_DOCKERIGNORE`, which is `None` because the pilot has no `.dockerignore` file. Write four functions, and read `test_main.py` first:
 
 - `instructions(text)` reads a Dockerfile into its instructions, each with the line it starts on, its keyword in capitals and its arguments. Comments and blank lines are skipped, and a line that ends with `\` joins the next.
-- `is_pinned(image)` says whether an image reference names one version: a tag other than `latest`, or a digest.
+- `is_pinned(image)` says whether an image reference names a version: a tag other than `latest`, or a digest (the only exact pin).
 - `excludes_env(dockerignore)` says whether a `.dockerignore` file keeps `.env` out of the image, with the last matching line deciding.
 - `dockerfile_problems(text, dockerignore)` returns one line for each of the five problems above, in the order of its docstring, and an empty list for a Dockerfile the IT team would accept. The given helpers `_words`, `_hosts` and `_setting_names` split an instruction's arguments for you.
 

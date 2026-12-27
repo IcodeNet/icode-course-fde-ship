@@ -5,11 +5,15 @@ Everything here reads text: no Docker, no network and no cloud account. Run it w
 
 import fnmatch
 import json
+import re
 import shlex
 from dataclasses import dataclass
 
 # A setting whose name ends in one of these words holds a secret: ANTHROPIC_API_KEY, DB_PASSWORD, CLIENT_SECRET.
 SECRET_WORDS = frozenset({"KEY", "TOKEN", "SECRET", "PASSWORD"})
+
+# The flags at the start of an instruction's arguments, such as `--chown=app --chmod=644 `.
+FLAGS = re.compile(r"^(?:--\S+\s+)+")
 
 # The Dockerfile that the two-week pilot left behind. Acme Law is an invented firm of solicitors; its intake service
 # is a FastAPI app, served by uvicorn, that reads enquiries from would-be clients.
@@ -45,17 +49,22 @@ def instructions(text: str) -> list[Instruction]:
     - A line that ends with a backslash continues on the next line: the backslash goes, and the parts are joined with
       one space. Comment lines and blank lines inside a continued instruction are skipped.
     - `line` is the number of the line the instruction starts on, counting from 1.
-    - The keyword is written in capitals whatever its case in the file; `arguments` is the rest, without the spaces at
-      either end.
+    - The keyword is the first word, written in capitals whatever its case in the file, and ends at the first space
+      or tab; `arguments` is the rest, without the spaces at either end, or "" when there is none.
     """
     raise NotImplementedError("Not implemented: instructions")
 
 
 def _words(arguments: str) -> list[str]:
-    """The words of an instruction's arguments: the JSON form, ["uvicorn", "app:app"], or the shell form."""
-    if arguments.startswith("["):
+    """The words of an instruction's arguments, in the JSON form, `["uvicorn", "app:app"]`, or the shell form.
+
+    The JSON form may follow flags such as `--chown=app`, which are left out of its words; in the shell form the flags
+    are words like any other.
+    """
+    rest = FLAGS.sub("", arguments)
+    if rest.startswith("["):
         try:
-            return [str(word) for word in json.loads(arguments)]
+            return [str(word) for word in json.loads(rest)]
         except json.JSONDecodeError:
             pass
     return shlex.split(arguments)
@@ -135,8 +144,10 @@ def dockerfile_problems(text: str, dockerignore: str | None) -> list[str]:
 
     Then, last, about the image as a whole:
 
-    5. The final stage (the instructions after the last FROM) has no USER, or its last USER is root (`root` or `0`,
-       with or without a group, such as `0:0`):
+    5. The final stage (the instructions after the last FROM) runs as root: its user is root (`root` or `0`, with or
+       without a group, such as `0:0`) or was never set. A stage starts with the user of the stage it is built from
+       (`FROM base` after `FROM python:3.12-slim AS base` and `USER 1000` starts as user 1000), or with none when it
+       is built from an image; each USER in the stage then sets it.
        "the service runs as root: add a USER that is not root to the final stage."
     """
     raise NotImplementedError("Not implemented: dockerfile_problems")

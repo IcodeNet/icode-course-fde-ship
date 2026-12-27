@@ -22,7 +22,8 @@ KEY_PATTERN = re.compile(
 # example (which never resolves); the word "password" itself, where a lesson shows scheme://user:password@host; or a
 # placeholder, <password> or ${DB_PASSWORD}, which lessons teach is not a secret.
 INVENTED_PASSWORD = "acme-demo-not-a-real-password"
-CONNECTION_WITH_PASSWORD = re.compile(r"://[^\s/:@\"']*:([^\s/@\"']+)@([^\s/:\"']+)")
+# The user name and the password hold no `?` or `#`, and the host ends at them: those start a URL's query and fragment.
+CONNECTION_WITH_PASSWORD = re.compile(r"://[^\s/:@?#\"']*:([^\s/@?#\"']+)@([^\s/:?#\"']+)")
 
 
 def course():
@@ -159,6 +160,13 @@ def test_the_only_password_in_a_connection_string_is_the_invented_one_on_an_exam
         for password, host in CONNECTION_WITH_PASSWORD.findall(path.read_text(encoding="utf-8")):
             if password != "password" and not password.startswith(("<", "${")):
                 assert password == INVENTED_PASSWORD and host.endswith(".example"), path.relative_to(ROOT)
+
+
+def test_the_password_check_reads_only_the_part_of_a_url_before_its_query_and_fragment():
+    assert CONNECTION_WITH_PASSWORD.findall("https://login.acme-law.example?next=intake:start@home") == []
+    assert CONNECTION_WITH_PASSWORD.findall("https://docs.acme-law.example#user:pass@section") == []
+    found = CONNECTION_WITH_PASSWORD.findall(f"postgresql://intake:{INVENTED_PASSWORD}@db.acme-law.example?ssl=1")
+    assert found == [(INVENTED_PASSWORD, "db.acme-law.example")]
 
 
 def test_the_key_check_finds_keys_and_tokens():

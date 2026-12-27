@@ -5,11 +5,15 @@ Everything here reads text: no Docker, no network and no cloud account. Run it w
 
 import fnmatch
 import json
+import re
 import shlex
 from dataclasses import dataclass
 
 # A setting whose name ends in one of these words holds a secret: ANTHROPIC_API_KEY, DB_PASSWORD, CLIENT_SECRET.
 SECRET_WORDS = frozenset({"KEY", "TOKEN", "SECRET", "PASSWORD"})
+
+# The flags at the start of an instruction's arguments, such as `--chown=app --chmod=644 `.
+FLAGS = re.compile(r"^(?:--\S+\s+)+")
 
 # The Dockerfile that the two-week pilot left behind. Acme Law is an invented firm of solicitors; its intake service
 # is a FastAPI app, served by uvicorn, that reads enquiries from would-be clients.
@@ -45,8 +49,8 @@ def instructions(text: str) -> list[Instruction]:
     - A line that ends with a backslash continues on the next line: the backslash goes, and the parts are joined with
       one space. Comment lines and blank lines inside a continued instruction are skipped.
     - `line` is the number of the line the instruction starts on, counting from 1.
-    - The keyword is written in capitals whatever its case in the file; `arguments` is the rest, without the spaces at
-      either end.
+    - The keyword is the first word, written in capitals whatever its case in the file, and ends at the first space
+      or tab; `arguments` is the rest, without the spaces at either end, or "" when there is none.
     """
     logical: list[tuple[int, list[str]]] = []
     continued = False
@@ -60,16 +64,24 @@ def instructions(text: str) -> list[Instruction]:
         logical[-1][1].append(stripped.removesuffix("\\").strip())
     found: list[Instruction] = []
     for start, parts in logical:
-        keyword, _, arguments = " ".join(part for part in parts if part).partition(" ")
-        found.append(Instruction(start, keyword.upper(), arguments.strip()))
+        words = " ".join(part for part in parts if part).split(None, 1)
+        if not words:
+            continue
+        keyword, *rest = words
+        found.append(Instruction(start, keyword.upper(), rest[0] if rest else ""))
     return found
 
 
 def _words(arguments: str) -> list[str]:
-    """The words of an instruction's arguments: the JSON form, ["uvicorn", "app:app"], or the shell form."""
-    if arguments.startswith("["):
+    """The words of an instruction's arguments, in the JSON form, `["uvicorn", "app:app"]`, or the shell form.
+
+    The JSON form may follow flags such as `--chown=app`, which are left out of its words; in the shell form the flags
+    are words like any other.
+    """
+    rest = FLAGS.sub("", arguments)
+    if rest.startswith("["):
         try:
-            return [str(word) for word in json.loads(arguments)]
+            return [str(word) for word in json.loads(rest)]
         except json.JSONDecodeError:
             pass
     return shlex.split(arguments)
@@ -160,24 +172,29 @@ def dockerfile_problems(text: str, dockerignore: str | None) -> list[str]:
 
     Then, last, about the image as a whole:
 
-    5. The final stage (the instructions after the last FROM) has no USER, or its last USER is root (`root` or `0`,
-       with or without a group, such as `0:0`):
+    5. The final stage (the instructions after the last FROM) runs as root: its user is root (`root` or `0`, with or
+       without a group, such as `0:0`) or was never set. A stage starts with the user of the stage it is built from
+       (`FROM base` after `FROM python:3.12-slim AS base` and `USER 1000` starts as user 1000), or with none when it
+       is built from an image; each USER in the stage then sets it.
        "the service runs as root: add a USER that is not root to the final stage."
     """
     problems: list[str] = []
-    stages: set[str] = set()
+    stage_users: dict[str, str | None] = {}
+    stage: str | None = None
     user: str | None = None
     for instruction in instructions(text):
         if instruction.keyword in {"FROM", "COPY", "ADD", "CMD", "ENTRYPOINT"}:
             words = _words(instruction.arguments)
         if instruction.keyword == "FROM":
-            user = None
+            if stage is not None:
+                stage_users[stage] = user
             names = [word for word in words if not word.startswith("--")]
             image = names[0]
-            if image.lower() not in stages and image != "scratch" and not is_pinned(image):
+            known = image.lower() in stage_users
+            if not known and image != "scratch" and not is_pinned(image):
                 problems.append(f"line {instruction.line}: the base image {image} is not pinned to a version.")
-            if len(names) == 3:
-                stages.add(names[2].lower())
+            user = stage_users[image.lower()] if known else None
+            stage = names[2].lower() if len(names) == 3 else None
         elif instruction.keyword == "ENV":
             problems += [
                 f"line {instruction.line}: {name} is set in the image, where anyone who pulls it can read it."

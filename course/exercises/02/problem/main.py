@@ -17,7 +17,8 @@ SECRET_WORDS = frozenset({"KEY", "TOKEN", "SECRET", "PASSWORD"})
 AWS_KEY_ID = re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b")
 
 # A URL with a user name and a password before the host, as in scheme://user:password@host. Group 1 is the password.
-URL_PASSWORD = re.compile(r"[a-z][a-z0-9+.-]*://[^\s/:@]+:([^\s/@]+)@")
+# Neither may hold `?` or `#`, where a URL's query and fragment start, so `https://host?next=a:b@c` holds no password.
+URL_PASSWORD = re.compile(r"[a-z][a-z0-9+.-]*://[^\s/:@?#]+:([^\s/@?#]+)@")
 
 # A setting on one line, in the forms .env files, YAML and Python use: NAME=value, export NAME=value, NAME: value,
 # NAME = value and "NAME": value. Group 1 is the name and group 2 everything after the = or the :.
@@ -83,9 +84,9 @@ def find_secrets(path: str, text: str) -> list[Finding]:
     2. "url-password": the line holds a URL with a password (URL_PASSWORD) that is not a placeholder, once per line.
     3. "secret-setting", with `name`: the line is a setting (SETTING) whose name ends in a word of SECRET_WORDS (its
        last part after `_`, in any case) and whose value is a literal secret. The value is what SETTING's group 2
-       holds, without a `,` at its end and without the spaces at either end. It is a literal when it is a quoted
-       string ("..." or '...') or a single word with no space, `(`, `)`, `[` or `]` in it, and not a placeholder. So
-       `os.environ["MODEL_API_KEY"]` is code that reads a secret, not a secret.
+       holds, without the spaces at either end, then without a `,` at its end, then without spaces again. It is a
+       literal when it is a quoted string ("..." or '...') or a single word with no space, `(`, `)`, `[` or `]` in
+       it, and not a placeholder. So `os.environ["MODEL_API_KEY"]` is code that reads a secret, not a secret.
     """
     raise NotImplementedError("Not implemented: find_secrets")
 
@@ -94,7 +95,9 @@ def review(files: dict[str, str]) -> list[str]:
     """The review for the firm: one line per finding in every file, by path in alphabetical order, then in the order
     find_secrets gives them. A clean repository gives an empty list.
 
-    - "env-file": "<path>: a .env file is committed; delete it, add .env to .gitignore and change every value in it."
+    - "env-file": "<path>: a .env file is committed; change every value in it at the service that issued it, then
+      delete the file and add .env to .gitignore." Changing comes first: deleting the file does not take the values
+      back, so they must stop working before anything else.
     - any other rule: "<path>:<line>: <what the rule finds>; change it at the service that issued it, then remove
       it from the file." What the rule finds is its text in RULES, with the setting's name in place of {name}.
 

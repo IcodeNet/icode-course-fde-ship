@@ -37,3 +37,5 @@ known-first-party = ["main"]
 [tool.ruff.lint.per-file-ignores]
 # A starter imports what its solution needs, before the learner writes the code that uses it.
 "course/exercises/*/problem/*.py" = ["F401"]
+# Each planted bug quotes a line of a solution word for word, however long it is.
+"tests/test_planted_bugs.py" = ["E501"]

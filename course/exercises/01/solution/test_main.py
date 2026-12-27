@@ -54,9 +54,29 @@ def test_a_continued_instruction_is_one_instruction_on_the_line_it_starts():
     ]
 
 
+def test_a_blank_line_inside_a_continued_instruction_is_skipped():
+    text = "RUN pip install \\\n\n    fastapi\nUSER app\n"
+    assert instructions(text) == [Instruction(1, "RUN", "pip install fastapi"), Instruction(4, "USER", "app")]
+
+
 def test_a_comment_inside_a_continued_instruction_is_skipped():
     text = "RUN pip install \\\n    # the web framework\n    fastapi\n"
     assert instructions(text) == [Instruction(1, "RUN", "pip install fastapi")]
+
+
+def test_a_tab_ends_the_keyword_too():
+    assert instructions("FROM\tpython:latest\nENV\tPORT=8000\n") == [
+        Instruction(1, "FROM", "python:latest"),
+        Instruction(2, "ENV", "PORT=8000"),
+    ]
+
+
+def test_a_bare_keyword_has_empty_arguments():
+    assert instructions("ENV\nARG\n") == [Instruction(1, "ENV", ""), Instruction(2, "ARG", "")]
+
+
+def test_a_lone_backslash_at_the_end_is_no_instruction():
+    assert instructions("FROM scratch\n\\") == [Instruction(1, "FROM", "scratch")]
 
 
 def test_spaces_around_the_arguments_are_dropped():
@@ -219,6 +239,18 @@ def test_add_flags_the_json_form_and_dot_slash_count_too():
     ]
 
 
+def test_flags_before_the_json_form_still_read_it_as_json():
+    text = GOOD.replace("COPY . .", 'COPY --chown=1000:1000 [".", "/app"]\nADD --chown=app --chmod=644 ["./", "/app"]')
+    assert dockerfile_problems(text, None) == [
+        "line 3: COPY . puts the .env file into the image; add .env to .dockerignore.",
+        "line 4: ADD . puts the .env file into the image; add .env to .dockerignore.",
+    ]
+    text = GOOD.replace("COPY . .", 'COPY --chown=1000:1000 ["requirements.txt", "."]')
+    assert dockerfile_problems(text, None) == []
+    text = GOOD.replace("FROM python:3.12-slim", "FROM\tpython:latest")
+    assert dockerfile_problems(text, IGNORE_ENV) == ["line 1: the base image python:latest is not pinned to a version."]
+
+
 def test_copying_named_files_or_into_a_folder_called_dot_is_fine():
     text = GOOD.replace("COPY . .", "COPY requirements.txt intake/ .")
     assert dockerfile_problems(text, None) == []
@@ -259,6 +291,22 @@ def test_no_user_or_a_root_user_runs_as_root():
     assert dockerfile_problems(GOOD.replace("USER app\n", ""), IGNORE_ENV) == [ROOT]
     for user in ("root", "0", "0:0", "root:root"):
         assert dockerfile_problems(GOOD.replace("USER app", f"USER {user}"), IGNORE_ENV) == [ROOT], user
+
+
+def test_a_stage_built_from_an_earlier_stage_starts_with_its_user():
+    base = "FROM python:3.12-slim AS base\nUSER 1000\n"
+    assert dockerfile_problems(base + "FROM base AS app\nCMD uvicorn intake.app:app\n", IGNORE_ENV) == []
+    assert dockerfile_problems(base + "FROM Base\n", IGNORE_ENV) == []
+    assert dockerfile_problems(base + "FROM base\nUSER root\n", IGNORE_ENV) == [ROOT]
+    rooted = "FROM python:3.12-slim AS base\nUSER root\nFROM base\n"
+    assert dockerfile_problems(rooted, IGNORE_ENV) == [ROOT]
+    chain = base + "FROM base AS build\nUSER app\nFROM build\n"
+    assert dockerfile_problems(chain, IGNORE_ENV) == []
+
+
+def test_a_stage_built_from_an_image_starts_as_root_whatever_came_before():
+    text = "FROM python:3.12-slim AS base\nUSER 1000\nFROM python:3.12-slim\n"
+    assert dockerfile_problems(text, IGNORE_ENV) == [ROOT]
 
 
 def test_an_empty_dockerfile_runs_as_root():

@@ -3,7 +3,10 @@
 from main import Finding, find_secrets, is_placeholder, load_pilot, review
 
 FIX = "change it at the service that issued it, then remove it from the file."
-ENV_FILE = "a .env file is committed; delete it, add .env to .gitignore and change every value in it."
+ENV_FILE = (
+    "a .env file is committed; change every value in it at the service that issued it, then delete the file and add "
+    ".env to .gitignore."
+)
 KEY_ID = "AKIAIOSFODNN7EXAMPLE"  # the example key ID from AWS's own documentation
 URL = "postgresql://intake:acme-demo-not-a-real-password@db.acme-law.example:5432/intake"
 
@@ -74,6 +77,17 @@ def test_a_password_in_a_url_is_found_and_a_placeholder_password_is_not():
     assert find_secrets("a.py", 'connect("postgresql://intake@db.acme-law.example/intake")') == []
 
 
+def test_a_query_or_a_fragment_holds_no_password():
+    assert find_secrets("a.md", "See https://login.acme-law.example?next=intake:start@home for the sign-in page.") == []
+    assert find_secrets("a.md", "See https://docs.acme-law.example#user:pass@section for the guide.") == []
+    assert find_secrets("a.py", f'connect("{URL}?sslmode=require")') == [Finding("a.py", 1, "url-password")]
+
+
+def test_the_env_file_finding_says_change_the_values_before_deleting_the_file():
+    line = review({".env": ""})[0]
+    assert line.index("change every value") < line.index("delete the file")
+
+
 def test_one_real_password_among_placeholders_is_found_once():
     line = f"primary=postgresql://a:<password>@db.example replica={URL} {URL}"
     assert find_secrets("a.txt", line) == [Finding("a.txt", 1, "url-password")]
@@ -98,6 +112,11 @@ def test_a_secret_setting_is_found_with_its_name_in_every_form():
         Finding("mixed.txt", 6, "secret-setting", "SESSION_SECRET"),
         Finding("mixed.txt", 7, "secret-setting", "REFRESH_TOKEN"),
     ]
+
+
+def test_spaces_after_the_trailing_comma_are_dropped_too():
+    text = '    "SIGNING_KEY": "acme pilot key",   \n    "OTHER_KEY": "",   \n'
+    assert find_secrets("config.json", text) == [Finding("config.json", 1, "secret-setting", "SIGNING_KEY")]
 
 
 def test_code_that_reads_a_secret_is_not_a_secret():
