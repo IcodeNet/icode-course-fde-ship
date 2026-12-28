@@ -560,6 +560,18 @@ PLANTED = [
         'URL_PASSWORD = re.compile(rf"://(?:{PIECE}|[^/?#@\\s:$])*:((?:{PIECE}|[^/?#@\\s$])+)@")',
         'URL_PASSWORD = re.compile(r"://[^/?#@\\s:]*:([^/?#@\\s]+)@")',
     ),
+    (
+        "18",
+        "Compose's $$ is not read as one piece, so a { after it hides the URL",
+        'PIECE = r"\\$\\$|\\$\\{[^}]*\\}|\\$(?!\\{)"',
+        'PIECE = r"\\$\\{[^}]*\\}|\\$(?!\\{)"',
+    ),
+    (
+        "18",
+        "a bare $ in a URL's user name hides the password after it",
+        'PIECE = r"\\$\\$|\\$\\{[^}]*\\}|\\$(?!\\{)"',
+        'PIECE = r"\\$\\$|\\$\\{[^}]*\\}"',
+    ),
 ]
 
 

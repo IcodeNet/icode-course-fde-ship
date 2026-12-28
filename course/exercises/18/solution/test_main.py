@@ -106,17 +106,23 @@ def test_a_compose_reference_in_a_url_is_read_whole():
         "DEFAULT": "postgresql://intake:${DB_PASSWORD:-acme-demo-not-a-real-password}@db.acme-law.example/intake",
         "BOTH_REFS": "postgresql://${DB_USER:?set it}:${DB_PASSWORD:?set it}@db.acme-law.example/intake",
         "ASKED": "postgresql://${DB_USER}:${DB_PASSWORD?set it}@db.acme-law.example/intake",
+        "ESCAPED": "postgresql://intake$${x:acme-demo-not-a-real-password@db.acme-law.example/intake",
+        "BARE": "postgresql://$DB_USER:acme-demo-not-a-real-password@db.acme-law.example/intake",
+        "EMPTY": "postgresql://intake:@db.acme-law.example/intake",
     }
     assert [line.split(" is ")[0] for line in environment_problems("intake", environment)] == [
         "intake: USER_REF",
         "intake: SUFFIX",
         "intake: DEFAULT",
+        "intake: ESCAPED",
+        "intake: BARE",
     ]
 
 
 def test_a_query_or_fragment_is_not_a_password_and_every_url_is_looked_at():
     environment = {
         "LOGIN_URL": "https://login.acme-law.example?next=intake:start@home",
+        "HINT_URL": "https://login.acme-law.example:8443?login_hint=clerk@acme-law.example",
         "DOCS_URL": "https://docs.acme-law.example#user:pass@section",
         "BOTH_URLS": "postgresql://intake:${DB_PASSWORD}@db.acme-law.example/a"
         " postgresql://intake:acme-demo-not-a-real-password@db.acme-law.example/b",
