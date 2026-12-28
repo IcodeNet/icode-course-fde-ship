@@ -21,7 +21,7 @@ Module 6   cost alerts and handover: an estimate, budgets and alerts as code, a 
 Module 7   capstone (advanced): the acme-law client intake assistant
 ```
 
-Modules 0 to 6 are written. Module 7 is coming soon, and [the course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md) describes it. Each module starts with what the module before it leaves unsolved.
+Every module, 0 to 7, is written. Each module starts with what the module before it leaves unsolved.
 
 **New to Icode Workshop?** Watch how it works before you go on: the [short video](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-90s.mp4) (1 minute 24 seconds) or the [full tour](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-3min.mp4) (3 minutes 20 seconds). Both show how to read a lesson, run the tests, reset your code and compare it with the solution. They are filmed in another iCode course, so the lessons look different and the buttons are the same. The voice is AI-generated, and [captions](https://github.com/IcodeNet/Icode-workshop/tree/main/docs/video) are available.
 
@@ -59,8 +59,8 @@ How they differ:
 | 3. [MCP servers and agent skills for customer systems](https://github.com/IcodeNet/icode-course-fde-agents) | Giving agents safe access to a customer's systems | Being written |
 | 4. [Retrieval in the enterprise](https://github.com/IcodeNet/icode-course-fde-retrieval) | Finding the right passage in a customer's own documents | Being written |
 | 5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) | Proving the system works before release, and watching it after | Being written |
-| 6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) | Moving and preparing a customer's data for AI | Coming soon |
-| **7. Ship it in the customer's environment (this course)** | Containers, deployment, security and handover where the customer runs things | Modules 0 to 4 written |
+| 6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) | Moving and preparing a customer's data for AI | Being written |
+| **7. Ship it in the customer's environment (this course)** | Containers, deployment, security and handover where the customer runs things | Written |
 | 8. [The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone) | A whole engagement, from first meeting to handover | Being written |
 
 [Course 6, Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) comes before this course and moves a customer's data into its AI systems; this course runs those systems where the customer runs things. [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) watches a system in production; this course deploys the service it watches. After this course, [course 8, The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone) runs a whole engagement, and hands over what this course teaches you to deploy. [Azure AI Search for Apps and Agents](https://github.com/IcodeNet/senior-ai-engineer-labs) teaches cloud design on Azure in more depth.

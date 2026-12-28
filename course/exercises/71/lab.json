@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The intake service",
+  "description": "The intake assistant's core: an enquiry and the model's recorded structured reply read into the intake form with Pydantic, every party's name kept exactly as written, every date backed by the client's own words or listed as missing, and the names for the conflict check listed for a person to decide.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement grounding_problems, intake_form and extract in main.py, then run the tests."
+}

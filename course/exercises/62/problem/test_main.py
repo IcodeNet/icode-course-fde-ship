@@ -125,6 +125,19 @@ def test_an_alert_that_reaches_nobody_at_the_firm_is_named_with_its_percent():
     ]
 
 
+def test_a_percentage_from_an_amount_is_shown_rounded():
+    found = alerts("aws_budgets_budget", aws(aws_note(threshold=400, ttype="ABSOLUTE_VALUE", emails=()), limit="520"))
+    assert alert_problems("b", found) == [
+        "b has no alert on forecast spend, so it warns only after the money is spent.",
+        "b's actual alert at 76.92% reaches nobody at the firm; send it to Priya Shah or Tom Reid.",
+    ]
+    half = [Alert("actual", Decimal("12.345"), ()), Alert("forecast", Decimal("100"), (IT,))]
+    assert (
+        alert_problems("b", half)[0]
+        == "b's actual alert at 12.35% reaches nobody at the firm; send it to Priya Shah or Tom Reid."
+    )
+
+
 def test_an_address_that_only_ends_like_the_firms_is_not_the_firm():
     found = [Alert("actual", Decimal("80"), ("priya.shah@acme-law.example.attacker.example",))]
     found += [Alert("forecast", Decimal("100"), ("PRIYA.SHAH@ACME-LAW.EXAMPLE.co",))]
