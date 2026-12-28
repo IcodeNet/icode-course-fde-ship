@@ -4,5 +4,6 @@
   "description": "The model key and the database password read from AWS Secrets Manager, played in memory by moto: the current version by name, a start-up that refuses with every missing secret, a cache with a time to live that never serves an expired secret, and an environment for child processes with no secret in it.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement fetch, cached, load_secrets and child_environment in main.py, then run the tests."
+  "task": "Implement fetch, cached, load_secrets and child_environment in main.py, then run the tests.",
+  "testTimeoutSeconds": 30
 }
