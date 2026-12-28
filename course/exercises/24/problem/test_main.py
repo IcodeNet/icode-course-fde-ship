@@ -151,9 +151,11 @@ def test_any_build_in_a_deploy_job_is_named():
         ], step
 
 
-def test_the_digest_may_be_named_in_a_run_or_an_input_with_or_without_spaces():
+def test_the_digest_may_be_named_in_a_run_an_input_or_an_env_with_or_without_spaces():
     for step in (
         {"run": "./deploy.sh ${{needs.build.outputs.digest}}"},
+        # Through env, as step 2.4 teaches for any value that reaches a shell.
+        {"env": {"DIGEST": DIGEST}, "run": './deploy.sh "$DIGEST"'},
         {"uses": "acme-law/deploy@" + "0" * 40, "with": {"image": f"registry.example/intake@{DIGEST}"}},
         {"run": "./deploy.sh ${{   needs.build.outputs.digest   }}"},
     ):
@@ -167,7 +169,7 @@ def test_a_tag_or_another_output_is_not_the_built_digest():
         {"run": "./deploy.sh acme-law/intake:${{ github.sha }}"},
         {"run": "./deploy.sh ${{ needs.build.outputs.tag }}"},
         {"run": "./deploy.sh ${{ needs.scan.outputs.digest }}"},
-        {"env": {"DIGEST": DIGEST}, "run": "./deploy.sh $DIGEST"},
+        {"env": {"DIGEST": "${{ needs.build.outputs.tag }}"}, "run": './deploy.sh "$DIGEST"'},
     ):
         staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
         production = job(step, environment="production", needs="stage")

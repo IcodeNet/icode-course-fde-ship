@@ -138,7 +138,8 @@ def credential_matches(credential: dict[str, Any], claims: dict[str, Any]) -> bo
 
     Every part must match exactly, with case counted and no wildcards: the credential's `issuer` is the token's
     `iss`, its `subject` is the token's `sub`, and the token's `aud` (one value or a list) includes one of the
-    credential's `audiences`.
+    credential's `audiences`. This is a standard credential; a flexible one (in preview), which matches `sub` with
+    wildcards, is not played here.
     """
     raise NotImplementedError("Not implemented: credential_matches")
 

@@ -535,8 +535,32 @@ PLANTED = [
     (
         "20",
         "a checkout of github.head_ref is not read as the pull request's code",
-        'PR_CODE = ("github.event.pull_request.head", "github.head_ref")',
-        'PR_CODE = ("github.event.pull_request.head",)',
+        '    "github.head_ref",\n',
+        "",
+    ),
+    (
+        "20",
+        "a checkout of the pull request's merge ref is not read as its code",
+        " or PR_FETCH.search(where) is not None",
+        "",
+    ),
+    (
+        "20",
+        "a checkout of the pull request's merge commit is not read as its code",
+        '    "github.event.pull_request.merge_commit_sha",\n',
+        "",
+    ),
+    (
+        "20",
+        "a fetch of pull/<number> without refs/ before it is missed",
+        'PR_FETCH = re.compile(r"gh pr checkout|\\bpull/(?:\\d|\\$\\{\\{)")',
+        'PR_FETCH = re.compile(r"gh pr checkout|refs/pull/")',
+    ),
+    (
+        "20",
+        "an action's name is compared with its case",
+        '    return (uses.rpartition("@")[0] if "@" in uses else uses).lower()',
+        '    return uses.rpartition("@")[0] if "@" in uses else uses',
     ),
     (
         "20",
@@ -607,6 +631,12 @@ PLANTED = [
     ),
     (
         "24",
+        "a digest passed through env is not read",
+        'for key in ("with", "env")',
+        'for key in ("with",)',
+    ),
+    (
+        "24",
         "production need not wait for staging",
         "            if before not in upstream(workflow, name):",
         "            if False:",
@@ -669,8 +699,26 @@ PLANTED = [
     (
         "28",
         "continue-on-error on the gate passes",
-        '    if jobs[GATE].get("continue-on-error") is True:',
+        '    if jobs[GATE].get("continue-on-error", False) is not False:',
         "    if False:",
+    ),
+    (
+        "28",
+        "continue-on-error on the gate is refused only when it is the literal true",
+        '    if jobs[GATE].get("continue-on-error", False) is not False:',
+        '    if jobs[GATE].get("continue-on-error") is True:',
+    ),
+    (
+        "28",
+        "continue-on-error on a step of the gate passes",
+        '        if step.get("continue-on-error", False) is not False:',
+        "        if False:",
+    ),
+    (
+        "28",
+        "continue-on-error on a step of the gate is refused only when it is the literal true",
+        '        if step.get("continue-on-error", False) is not False:',
+        '        if step.get("continue-on-error") is True:',
     ),
     (
         "28",

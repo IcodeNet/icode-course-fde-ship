@@ -109,7 +109,8 @@ def promotion_problems(workflow: dict[str, Any]) -> list[str]:
     2. For each deploy job, in the file's order, each that applies:
        - one of its steps builds an image (a `run` holding one of BUILDS, or a `uses` of an action in
          BUILD_ACTIONS, whatever the ref): "<job> builds an image; deploy the digest the build job pushed."
-       - none of its steps names the built digest (BUILT_DIGEST, anywhere in a step's `run` or `with` values):
+       - none of its steps names the built digest (BUILT_DIGEST, anywhere in a step's `run`, `with` or `env`
+         values):
          "<job> does not deploy needs.build.outputs.digest."
        - it does not wait for build (upstream): "<job> does not wait for build."
     3. When both exist: for each job that deploys to production and does not wait for every job that deploys to

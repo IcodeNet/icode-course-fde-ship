@@ -28,10 +28,20 @@ WRITE_NEEDS: dict[str, frozenset[str]] = {
 # The firm's order of jobs: (job, the job it must wait for, directly or through others).
 ORDER = (("build", "test"), ("scan", "build"))
 
-# Text in a checkout's `ref` or `repository` that names the pull request's own code, not the base repository's.
-PR_CODE = ("github.event.pull_request.head", "github.head_ref")
-# Commands in a `run` step that fetch the pull request's own code.
-PR_FETCH = ("gh pr checkout", "refs/pull/")
+# Text in a checkout's `ref` or `repository` that names the pull request's own code, not the base repository's: its
+# head (sha, ref or the fork's repository), its branch, the merge commit GitHub makes of it with the base, or its
+# number, which a ref such as refs/pull/<number>/merge is built from.
+PR_CODE = (
+    "github.event.pull_request.head",
+    "github.head_ref",
+    "github.event.pull_request.merge_commit_sha",
+    "github.event.pull_request.number",
+    "github.event.number",
+)
+# A command or a ref that fetches the pull request's own code: `gh pr checkout`, or GitHub's pull request refs,
+# pull/<number>/head and pull/<number>/merge (with or without refs/ before them), the number written as digits or as
+# an expression.
+PR_FETCH = re.compile(r"gh pr checkout|\bpull/(?:\d|\$\{\{)")
 
 
 def load_workflow(name: str) -> dict[str, Any]:
@@ -62,8 +72,11 @@ def needs(job: dict[str, Any]) -> list[str]:
 
 
 def action(uses: str) -> str:
-    """The action a `uses` names, without its ref: "actions/checkout@v7" gives "actions/checkout"."""
-    return uses.rpartition("@")[0] if "@" in uses else uses
+    """The action a `uses` names, without its ref, in lower case: "Azure/login@v3" gives "azure/login".
+
+    GitHub does not count case in an owner's or a repository's name, so neither does this course.
+    """
+    return (uses.rpartition("@")[0] if "@" in uses else uses).lower()
 
 
 def upstream(workflow: dict[str, Any], job: str) -> set[str]:
@@ -110,12 +123,13 @@ def permission_problems(workflow: dict[str, Any]) -> list[str]:
 
 def fetches_pr_code(step: dict[str, Any]) -> bool:
     """True when a step brings the pull request's own code onto the runner: actions/checkout with a `ref` or a
-    `repository` that names it (PR_CODE), or a `run` command that fetches it (PR_FETCH)."""
+    `repository` that names it (PR_CODE) or one of its refs (PR_FETCH), or a `run` command that fetches it
+    (PR_FETCH)."""
     if "uses" in step and action(str(step["uses"])) == "actions/checkout":
         settings = step.get("with") or {}
         where = f"{settings.get('ref', '')} {settings.get('repository', '')}"
-        return any(marker in where for marker in PR_CODE)
-    return any(command in str(step.get("run", "")) for command in PR_FETCH)
+        return any(marker in where for marker in PR_CODE) or PR_FETCH.search(where) is not None
+    return PR_FETCH.search(str(step.get("run", ""))) is not None
 
 
 def pull_request_target_problems(workflow: dict[str, Any]) -> list[str]:

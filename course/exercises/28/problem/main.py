@@ -64,7 +64,11 @@ def gate_problems(workflow: dict[str, Any]) -> list[str]:
 
     In this order:
     1. No GATE job: "The workflow has no eval-gate job." and nothing else is checked.
-    2. GATE with `continue-on-error` true: "eval-gate has continue-on-error, so a failed gate does not fail the run."
+    2. `continue-on-error` on GATE, at either level, with any value but false (true, or an expression such as
+       ${{ true }}, which GitHub works out only when the run starts): when absent or false it is fine.
+       - on the job: "eval-gate has continue-on-error, so a failed gate does not fail the run."
+       - on a step of the job, step by step, counted from 1: "eval-gate: step <n> has continue-on-error, so a blocked
+         gate still lets the job succeed."
     3. For each deploy job (deploy_jobs), each that applies:
        - GATE is not upstream of it: "<job> does not wait for eval-gate."
        - its `if:` holds a status check other than success() (STATUS_CHECK; the first one found is named as

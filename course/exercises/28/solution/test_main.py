@@ -43,6 +43,31 @@ def test_a_pipeline_with_no_gate_says_only_that():
 def test_continue_on_error_false_on_the_gate_is_fine():
     workflow = pipeline(**{"eval-gate": job("test", **{"continue-on-error": False})})
     assert gate_problems(workflow) == []
+    steps = [{"run": "python -m pytest evals -q", "continue-on-error": False}, {"run": "python gate_exit.py r.json"}]
+    assert gate_problems(pipeline(**{"eval-gate": job("test", steps=steps)})) == []
+
+
+def test_continue_on_error_as_an_expression_on_the_gate_is_refused():
+    # GitHub works an expression out when the run starts, so the file cannot show it is false.
+    for value in ("${{ true }}", "${{ github.ref == 'refs/heads/main' }}", "true"):
+        workflow = pipeline(**{"eval-gate": job("test", **{"continue-on-error": value})})
+        assert gate_problems(workflow) == ["eval-gate has continue-on-error, so a failed gate does not fail the run."]
+
+
+def test_continue_on_error_on_a_step_of_the_gate_is_refused():
+    steps = [
+        {"run": "python -m pytest evals -q"},
+        {"run": "python gate_exit.py report.json", "continue-on-error": True},
+        {"run": "echo done", "continue-on-error": "${{ true }}"},
+    ]
+    workflow = pipeline(**{"eval-gate": job("test", steps=steps)})
+    assert gate_problems(workflow) == [
+        "eval-gate: step 2 has continue-on-error, so a blocked gate still lets the job succeed.",
+        "eval-gate: step 3 has continue-on-error, so a blocked gate still lets the job succeed.",
+    ]
+    # Only the gate's steps are read: a step of another job may go on after an error.
+    other = pipeline(report=job("test", steps=[{"run": "x", "continue-on-error": True}]))
+    assert gate_problems(other) == []
 
 
 def test_every_deploy_job_must_wait_for_the_gate_directly_or_not():

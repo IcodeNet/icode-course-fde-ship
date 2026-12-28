@@ -21,6 +21,12 @@ jobs:
   rollback:
     runs-on: ubuntu-24.04
     environment: ${{ inputs.environment }}
+    # The same group as the release workflow's deploy to that environment (step 2.3): a rollback waits for a
+    # release that is running, or waiting for approval, instead of racing it, and is never cancelled by one.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
       id-token: write

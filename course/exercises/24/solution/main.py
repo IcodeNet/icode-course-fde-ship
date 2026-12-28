@@ -122,7 +122,8 @@ def promotion_problems(workflow: dict[str, Any]) -> list[str]:
     2. For each deploy job, in the file's order, each that applies:
        - one of its steps builds an image (a `run` holding one of BUILDS, or a `uses` of an action in
          BUILD_ACTIONS, whatever the ref): "<job> builds an image; deploy the digest the build job pushed."
-       - none of its steps names the built digest (BUILT_DIGEST, anywhere in a step's `run` or `with` values):
+       - none of its steps names the built digest (BUILT_DIGEST, anywhere in a step's `run`, `with` or `env`
+         values):
          "<job> does not deploy needs.build.outputs.digest."
        - it does not wait for build (upstream): "<job> does not wait for build."
     3. When both exist: for each job that deploys to production and does not wait for every job that deploys to
@@ -141,7 +142,9 @@ def promotion_problems(workflow: dict[str, Any]) -> list[str]:
         uses = {str(step["uses"]).rpartition("@")[0] for step in steps if "@" in str(step.get("uses", ""))}
         if any(command in run for run in runs for command in BUILDS) or uses & BUILD_ACTIONS:
             problems.append(f"{name} builds an image; deploy the digest the build job pushed.")
-        values = runs + [str(value) for step in steps for value in (step.get("with") or {}).values()]
+        values = runs + [
+            str(value) for step in steps for key in ("with", "env") for value in (step.get(key) or {}).values()
+        ]
         if not any(BUILT_DIGEST.search(value) for value in values):
             problems.append(f"{name} does not deploy needs.build.outputs.digest.")
         if "build" not in upstream(workflow, name):
