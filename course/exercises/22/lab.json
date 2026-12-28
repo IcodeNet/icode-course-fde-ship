@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Signing in to the cloud with OIDC",
+  "description": "No stored cloud key: GitHub's OIDC token, signed in the tests, checked against an AWS role's trust policy (IAM's StringEquals and StringLike, a Deny that wins) and an Azure federated credential; a trust policy wider than the job it is for, by a wildcard, a prefix or a missing audience, refused.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement string_like, condition_holds, trusts, policy_problems and credential_matches in main.py, then run the tests."
+}

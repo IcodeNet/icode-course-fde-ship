@@ -1,0 +1,25 @@
+# Invented: how the pilot deployed acme-law/intake. Production is built again from the branch, by tag, and does not
+# wait for staging. Every name is made up.
+name: deploy-pilot
+on: [push]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - run: docker build -t acme-law/intake:latest . && docker push acme-law/intake:latest
+  deploy-staging:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: staging
+    steps:
+      - run: ./scripts/deploy.sh staging "${{needs.build.outputs.digest}}"
+  deploy-production:
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - run: docker build -t acme-law/intake:latest . && docker push acme-law/intake:latest
+      - run: ./scripts/deploy.sh production acme-law/intake:latest

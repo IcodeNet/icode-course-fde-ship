@@ -84,6 +84,11 @@ LEARNER_FUNCTIONS = {
     "14": ["readiness", "make_app", "drain"],
     "16": ["flaws", "waiver_problems", "gate", "watch_list", "licences_to_review"],
     "18": ["published_host", "port_problems", "environment_problems", "compose_problems"],
+    "20": ["upstream", "pin_problems", "permission_problems", "pull_request_target_problems", "order_problems"],
+    "22": ["string_like", "condition_holds", "trusts", "policy_problems", "credential_matches"],
+    "24": ["environment_problems", "promotion_problems", "promotion_refusal"],
+    "26": ["running", "last_good", "rollback_command"],
+    "28": ["gate_problems", "simulate", "deploy_refusal"],
 }
 
 

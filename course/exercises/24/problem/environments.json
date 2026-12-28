@@ -1,0 +1,72 @@
+{
+  "_about": "Invented: GitHub's REST answer to GET /repos/acme-law/intake/environments, in the shape GitHub sends it. Every id, team and date is made up; acme-law is not a real organisation.",
+  "total_count": 2,
+  "environments": [
+    {
+      "id": 9100001,
+      "node_id": "EN_invented01",
+      "name": "staging",
+      "url": "https://api.github.com/repos/acme-law/intake/environments/staging",
+      "html_url": "https://github.com/acme-law/intake/deployments/activity_log?environments_filter=staging",
+      "created_at": "2026-11-02T09:15:00Z",
+      "updated_at": "2026-12-14T16:40:00Z",
+      "protection_rules": [
+        {
+          "id": 9200001,
+          "node_id": "GA_invented01",
+          "type": "branch_policy"
+        }
+      ],
+      "deployment_branch_policy": {
+        "protected_branches": true,
+        "custom_branch_policies": false
+      }
+    },
+    {
+      "id": 9100002,
+      "node_id": "EN_invented02",
+      "name": "production",
+      "url": "https://api.github.com/repos/acme-law/intake/environments/production",
+      "html_url": "https://github.com/acme-law/intake/deployments/activity_log?environments_filter=production",
+      "created_at": "2026-11-02T09:15:00Z",
+      "updated_at": "2026-12-14T16:40:00Z",
+      "protection_rules": [
+        {
+          "id": 9200002,
+          "node_id": "GA_invented02",
+          "prevent_self_review": true,
+          "type": "required_reviewers",
+          "reviewers": [
+            {
+              "type": "Team",
+              "reviewer": {
+                "id": 5150001,
+                "node_id": "T_invented01",
+                "name": "IT managers",
+                "slug": "it-managers",
+                "description": "Acme Law's IT managers, who approve production deployments",
+                "privacy": "closed",
+                "notification_setting": "notifications_enabled",
+                "permission": "pull",
+                "parent": null,
+                "url": "https://api.github.com/organizations/5150000/team/5150001",
+                "html_url": "https://github.com/orgs/acme-law/teams/it-managers",
+                "members_url": "https://api.github.com/organizations/5150000/team/5150001/members{/member}",
+                "repositories_url": "https://api.github.com/organizations/5150000/team/5150001/repos"
+              }
+            }
+          ]
+        },
+        {
+          "id": 9200003,
+          "node_id": "GA_invented03",
+          "type": "branch_policy"
+        }
+      ],
+      "deployment_branch_policy": {
+        "protected_branches": true,
+        "custom_branch_policies": false
+      }
+    }
+  ]
+}

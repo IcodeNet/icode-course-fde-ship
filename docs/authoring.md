@@ -39,8 +39,14 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `16` | 1.4 | What is inside the image |
 | `18` | 1.5 | A local stack to run it with |
 | `19` | 1.6 | Recap: what we learned (Module 1) |
+| `20` | 2.1 | A workflow that tests and builds |
+| `22` | 2.2 | Signing in to the cloud with OIDC |
+| `24` | 2.3 | Environments, approvals and promotion |
+| `26` | 2.4 | Rolling back |
+| `28` | 2.5 | The eval gate as a job |
+| `29` | 2.6 | Recap: what we learned (Module 2) |
 
-The free IDs `03`–`08`, `11`, `13`, `15` and `17` leave room for steps added later. [The course plan](course-plan.md) gives the IDs of Modules 2 to 7, which are coming soon; they are reserved here as each module is written.
+The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25` and `27` leave room for steps added later. [The course plan](course-plan.md) gives the IDs of Modules 3 to 7, which are coming soon; they are reserved here as each module is written.
 
 ## Plan the course
 

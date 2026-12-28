@@ -27,7 +27,12 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 1.4 | What is inside the image | Block serious flaws that have a fix, watch the rest, waivers with an owner and an end date, licences checked from the SBOM | A gate over a scanner's report and an SBOM | Written |
 | 1.5 | A local stack to run it with | Ports on this computer only, secrets by reference, pinned images, services that wait until what they need is healthy | A check of the Compose stack with PostgreSQL and LocalStack | Written |
 | 1.6 | Recap | What Module 1 solved | | Written |
-| 2 | CI/CD with GitHub Actions | A workflow that tests, builds and scans; signing in to the cloud with OIDC; environments, approvals, promotion by digest and rollback; the eval gate as a job | The deployment pipeline | Coming soon |
+| 2.1 | A workflow that tests and builds | Actions pinned by full commit SHA, a token with the least it needs, no stranger's pull request run with the repository's secrets, test then build then scan | A check of the pipeline's workflow file | Written |
+| 2.2 | Signing in to the cloud with OIDC | No stored cloud key: GitHub's token, trusted only for the job a trust policy names in full | IAM's condition rules and Azure's exact match, played on tokens signed in the tests | Written |
+| 2.3 | Environments, approvals and promotion | A second person approves production; the image staging tested is promoted by digest, never rebuilt | Checks of the environments, the promotion and the deploy record | Written |
+| 2.4 | Rolling back | The last image that succeeded where you are, deployed again through the same pipeline | The rollback target and the command that starts it | Written |
+| 2.5 | The eval gate as a job | Course 5's gate before every deploy, and nothing that runs past a failed gate | A check of the pipeline, a run played offline, and the gate report's verdict | Written |
+| 2.6 | Recap | What Module 2 solved | | Written |
 | 3 | Secrets and configuration | A secret store read at start-up, rotation without downtime, nothing secret in a log, secret scanning in CI | Secrets the firm controls | Coming soon |
 | 4 | Sign-in with OAuth and OIDC | Tokens checked on every request, roles and 403 (signed in but not allowed), the browser's sign-in, one service calling another, an audit log nobody can quietly change | Sign-in, roles and the audit log | Coming soon |
 | 5 | Network limits and data residency | Terraform plans read before anything is created, UK regions only, a private network, an egress allow-list, encryption and retention | The infrastructure, checked | Coming soon |
@@ -36,7 +41,7 @@ Every lesson connects a concept, the theory with links to official sources, chec
 
 The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. A module that is coming soon is shown by its number; it is listed in the workshop once its steps are written.
 
-**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4; Modules 0 and 1 are written.
+**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4; Modules 0 to 2 are written.
 
 ## Where this course fits
 

@@ -1,0 +1,37 @@
+{
+  "_about": "Invented: the firm's deploy record, one entry per deployment the pipeline made: the environment, the commit, the image's digest, the workflow run's id, when it finished (UTC) and whether it and the checks after it succeeded. Every commit, digest and run id is made up.",
+  "deploys": [
+    {
+      "environment": "staging",
+      "commit": "1a2b3c4d5e6f0000000000000000000000000000",
+      "digest": "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "run_id": 7700101,
+      "at": "2027-01-11T10:02:00Z",
+      "status": "succeeded"
+    },
+    {
+      "environment": "production",
+      "commit": "1a2b3c4d5e6f0000000000000000000000000000",
+      "digest": "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "run_id": 7700101,
+      "at": "2027-01-11T14:30:00Z",
+      "status": "succeeded"
+    },
+    {
+      "environment": "staging",
+      "commit": "2b3c4d5e6f7a0000000000000000000000000000",
+      "digest": "sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "run_id": 7700188,
+      "at": "2027-01-13T09:41:00Z",
+      "status": "succeeded"
+    },
+    {
+      "environment": "staging",
+      "commit": "3c4d5e6f7a8b0000000000000000000000000000",
+      "digest": "sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "run_id": 7700240,
+      "at": "2027-01-14T11:05:00Z",
+      "status": "failed"
+    }
+  ]
+}

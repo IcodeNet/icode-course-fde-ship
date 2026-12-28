@@ -1,0 +1,188 @@
+"""Step 2.3: environments, approvals and promotion. Staging, then production with a person who approves; the image
+tested in staging is the one production runs, named by its digest and never built again.
+
+Everything here reads files beside this one: a recorded GitHub answer, a workflow and a deploy record. No GitHub, no
+cloud and no network. Run it with `python main.py`.
+"""
+
+import json
+import re
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml  # type: ignore[import-untyped]
+from pydantic import AwareDatetime, BaseModel, Field
+
+HERE = Path(__file__).parent
+
+# A full commit SHA (step 2.1) and an image digest (step 1.1).
+FULL_SHA = r"^[0-9a-f]{40}$"
+DIGEST = r"^sha256:[0-9a-f]{64}$"
+# The workflow expression that names the digest the build job pushed. Spaces inside ${{ }} do not matter to GitHub.
+BUILT_DIGEST = re.compile(r"\$\{\{\s*needs\.build\.outputs\.digest\s*\}\}")
+# Commands and actions that build an image. A job that promotes an image runs none of them. "docker build" is also
+# the start of "docker buildx build".
+BUILDS = ("docker build", "docker image build")
+BUILD_ACTIONS = frozenset({"docker/build-push-action"})
+# An image named by a tag, such as intake:latest, acme-law/intake:latest or acme-law/intake:${{ github.sha }}: a name,
+# ":", and a tag or an expression. A tag can be pushed again to another image, so a deploy never names one on its
+# own. A tag followed by "@" and a digest (acme-law/intake:release@sha256:…, or @${{ … }}) is pinned by the digest,
+# and is not matched.
+IMAGE_TAG = re.compile(r"(?<![\w.:/-])[\w.-]+(?:/[\w.-]+)*:(?:\w[\w.-]*|\$\{\{[^}]*\}\})(?![\w./-]|@)")
+# A step that deploys: a `run` with the word deploy in it (./scripts/deploy.sh), or an action whose name has it.
+DEPLOY = re.compile(r"\bdeploy\b", re.IGNORECASE)
+
+
+class Deploy(BaseModel):
+    """One deployment in the firm's deploy record: which commit's image went where, when, from which run, and whether
+    it and its checks afterwards succeeded."""
+
+    environment: str
+    commit: str = Field(pattern=FULL_SHA)
+    digest: str = Field(pattern=DIGEST)
+    run_id: int
+    at: AwareDatetime
+    status: Literal["succeeded", "failed"]
+
+
+def load(name: str) -> Any:
+    """A file beside this one: JSON, or YAML for a workflow. A workflow's `on:` key is put back under "on" (PyYAML
+    reads it as True, as step 2.1 explains)."""
+    text = (HERE / name).read_text(encoding="utf-8")
+    if not name.endswith((".yml", ".yaml")):
+        return json.loads(text)
+    workflow: dict[Any, Any] = yaml.safe_load(text)
+    if True in workflow:
+        workflow["on"] = workflow.pop(True)
+    return workflow
+
+
+def deploy_record(name: str) -> list[Deploy]:
+    """The deploys in a recorded deploy record beside this one, in the file's order."""
+    return [Deploy.model_validate(entry) for entry in load(name)["deploys"]]
+
+
+def environment_name(job: dict[str, Any]) -> str | None:
+    """The environment a job deploys to: `environment` is a name, or a mapping with a `name` (and a `url`)."""
+    value = job.get("environment")
+    return str(value.get("name")) if isinstance(value, dict) else None if value is None else str(value)
+
+
+def upstream(workflow: dict[str, Any], job: str) -> set[str]:
+    """Every job that `job` waits for, directly or through others (step 2.1's solution)."""
+    jobs: dict[str, Any] = workflow.get("jobs") or {}
+    found: set[str] = set()
+    waiting = list(needs(jobs.get(job) or {}))
+    while waiting:
+        name = waiting.pop()
+        if name in found or name == job:
+            continue
+        found.add(name)
+        waiting.extend(needs(jobs.get(name) or {}))
+    return found
+
+
+def needs(job: dict[str, Any]) -> list[str]:
+    """The jobs a job waits for directly."""
+    value = job.get("needs") or []
+    return [value] if isinstance(value, str) else [str(item) for item in value]
+
+
+def uses_digest(step: dict[str, Any]) -> bool:
+    """True when a step hands the built digest to what it runs: its `run` holds BUILT_DIGEST; or one of its `with`
+    values does (an action's input); or its `env` maps a name to BUILT_DIGEST and its `run` reads that name as $NAME
+    or ${NAME}. A digest set in `env` and never read, or echoed by one step while another deploys, is not used."""
+    run = str(step.get("run", ""))
+    if BUILT_DIGEST.search(run) or any(BUILT_DIGEST.search(str(v)) for v in (step.get("with") or {}).values()):
+        return True
+    names = [str(name) for name, value in (step.get("env") or {}).items() if BUILT_DIGEST.search(str(value))]
+    return any(re.search(rf"\$(?:{re.escape(name)}\b|\{{{re.escape(name)}\}})", run) for name in names)
+
+
+def deploys(step: dict[str, Any]) -> bool:
+    """True when a step deploys (DEPLOY in its `run`, or in the name of the action it `uses`, without its ref)."""
+    action = str(step.get("uses", "")).rpartition("@")[0]
+    return DEPLOY.search(str(step.get("run", ""))) is not None or DEPLOY.search(action) is not None
+
+
+def environment_problems(answer: dict[str, Any]) -> list[str]:
+    """What the repository's environments, as GitHub's REST API lists them, leave open. Empty means none.
+
+    `answer` is the reply to GET /repos/{owner}/{repo}/environments: `environments`, each with a `name`,
+    `protection_rules` (each with a `type`: "required_reviewers" with `reviewers` and `prevent_self_review`,
+    "wait_timer", "branch_policy") and `deployment_branch_policy` (null, or `protected_branches` and
+    `custom_branch_policies`, true or false). In this order:
+    1. "There is no staging environment." and "There is no production environment." for each that is missing.
+    2. For production, when it exists, each that applies, in this order:
+       - no required_reviewers rule with at least one reviewer: "production has no required reviewers, so anyone who
+         can run the workflow can deploy to it."
+       - a required_reviewers rule without prevent_self_review: "production lets whoever started a deployment approve
+         it; turn on prevent self-review."
+       - deployment_branch_policy null, or with both of its settings false: "production can be deployed from any
+         branch; allow protected branches only."
+    """
+    raise NotImplementedError("Not implemented: environment_problems")
+
+
+def promotion_problems(workflow: dict[str, Any]) -> list[str]:
+    """What stops the workflow promoting one tested image from staging to production. Empty means none.
+
+    The deploy jobs are the jobs whose environment_name is "staging" or "production". In this order:
+    1. "No job deploys to staging." and "No job deploys to production." for each that no job does.
+    2. For each deploy job, in the file's order, each that applies:
+       - one of its steps builds an image (a `run` holding one of BUILDS, or a `uses` of an action in
+         BUILD_ACTIONS, whatever the ref, its name compared in lower case): "<job> builds an image; deploy the digest
+         the build job pushed."
+       - it has no step that deploys (deploys), or a step that deploys does not itself use the built digest
+         (uses_digest; a digest echoed by another step does not count): "<job> does not deploy
+         needs.build.outputs.digest."
+       - for each image named by a tag (IMAGE_TAG) in a deploying step's `run`, `with` or `env` values, once each, in
+         order: "<job> deploys <image>, a tag that can be pushed again; deploy the digest."
+       - it does not wait for build (upstream): "<job> does not wait for build."; or else it names BUILT_DIGEST
+         anywhere (a `run`, `with` or `env` value) and build is not in its own needs: "<job> reads
+         needs.build.outputs.digest but does not need build directly, so the value is empty." GitHub's needs
+         context holds only the jobs a job needs directly.
+    3. When both exist: for each job that deploys to production and does not wait for every job that deploys to
+       staging: "<job> does not wait for <staging job>, so production can run an image staging never ran."
+    """
+    raise NotImplementedError("Not implemented: promotion_problems")
+
+
+def promotion_refusal(deploys: list[Deploy], digest: str) -> str | None:
+    """Why production may not run `digest` yet, or None when it may.
+
+    Production runs only an image that staging ran and checked: the deploy record must hold a deploy of `digest` to
+    "staging" with status "succeeded". Otherwise: "<digest> has not deployed successfully to staging; deploy it there
+    first." A failed staging deploy of the same digest does not count, whenever it happened.
+    """
+    raise NotImplementedError("Not implemented: promotion_refusal")
+
+
+def show(deploys: list[Deploy], at: datetime) -> str:
+    """One line per environment: what it ran last before `at`, by commit and digest."""
+    lines = []
+    for environment in ("staging", "production"):
+        done = [deploy for deploy in deploys if deploy.environment == environment and deploy.at <= at]
+        last = max(done, key=lambda deploy: deploy.at, default=None)
+        lines.append(
+            f"{environment}: nothing yet"
+            if last is None
+            else f"{environment}: commit {last.commit[:12]}, {last.digest[:19]}…, {last.status}"
+        )
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    for file in ("environments-pilot.json", "environments.json"):
+        print(f"{file}:")
+        for line in environment_problems(load(file)) or ["No problems found."]:
+            print(" ", line)
+    for file in ("deploy-pilot.yml", "deploy.yml"):
+        print(f"{file}:")
+        for line in promotion_problems(load(file)) or ["No problems found."]:
+            print(" ", line)
+    record = deploy_record("deploys.json")
+    print(show(record, max(deploy.at for deploy in record)))
+    for deploy in record[-2:]:
+        print(f"Promote {deploy.digest[:19]}…?", promotion_refusal(record, deploy.digest) or "yes")

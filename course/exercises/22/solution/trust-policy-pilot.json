@@ -1,0 +1,16 @@
+{
+  "_about": "Invented: the trust policy the pilot team gave its deploy role, in the JSON shape IAM keeps it. 000000000000 is the account id LocalStack plays. It names the firm's GitHub organisation and nothing narrower, and never checks the audience. IAM itself would refuse this _about key; the step's code ignores it.",
+  "Version": "2012-10-17",
+  "Statement": {
+    "Effect": "Allow",
+    "Principal": {
+      "Federated": "arn:aws:iam::000000000000:oidc-provider/token.actions.githubusercontent.com"
+    },
+    "Action": "sts:AssumeRoleWithWebIdentity",
+    "Condition": {
+      "StringLike": {
+        "token.actions.githubusercontent.com:sub": "repo:acme-law/*"
+      }
+    }
+  }
+}

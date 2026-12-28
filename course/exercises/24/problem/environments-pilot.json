@@ -1,0 +1,17 @@
+{
+  "_about": "Invented: GitHub's REST answer to GET /repos/acme-law/intake/environments while the pilot ran, in the shape GitHub sends it. Every id and date is made up.",
+  "total_count": 1,
+  "environments": [
+    {
+      "id": 9100003,
+      "node_id": "EN_invented03",
+      "name": "production",
+      "url": "https://api.github.com/repos/acme-law/intake/environments/production",
+      "html_url": "https://github.com/acme-law/intake/deployments/activity_log?environments_filter=production",
+      "created_at": "2026-11-02T09:15:00Z",
+      "updated_at": "2026-12-14T16:40:00Z",
+      "protection_rules": [],
+      "deployment_branch_policy": null
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "A workflow that tests and builds",
+  "description": "The intake service's GitHub Actions workflow read as data: every action pinned by its full commit SHA, a token with no more rights than its jobs need, no stranger's pull request run with the repository's secrets, and jobs that test, then build, then scan.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement upstream, pin_problems, permission_problems, pull_request_target_problems and order_problems in main.py, then run the tests."
+}

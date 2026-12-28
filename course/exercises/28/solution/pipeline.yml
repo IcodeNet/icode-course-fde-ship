@@ -1,0 +1,64 @@
+# Invented: the firm's whole pipeline for acme-law/intake (step 2.5), read as data: step 2.1's test, build and scan,
+# course 5's eval gate, and step 2.3's promotion from staging to production. The steps inside each job are cut to
+# what this step reads; steps 2.1 to 2.4 show them in full.
+name: pipeline
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: python -m pytest -q
+  build:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "builds and pushes the image, and gives its digest (step 2.3)"
+  scan:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - run: python gate.py trivy.json waivers.json
+  eval-gate:
+    # Course 5's gate on the recorded outputs: no model is called. gate_exit's exit code fails this job.
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - run: python -m pytest evals -q
+      - run: python gate_exit.py report.json
+  deploy-staging:
+    needs: [build, scan, eval-gate]
+    runs-on: ubuntu-24.04
+    environment: staging
+    # One deploy to staging at a time, releases and rollbacks alike, each waiting its turn: none is cancelled.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: ./scripts/deploy.sh staging "$DIGEST"
+  deploy-production:
+    needs: [build, deploy-staging]
+    runs-on: ubuntu-24.04
+    environment: production
+    # One deploy to production at a time, releases and rollbacks alike, each waiting its turn: none is cancelled.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: ./scripts/deploy.sh production "$DIGEST"
+  notify:
+    # Tells the team how the run ended, whatever happened: it deploys nothing.
+    needs: [deploy-production]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "the run ended"
