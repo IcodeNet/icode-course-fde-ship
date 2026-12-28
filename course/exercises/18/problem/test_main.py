@@ -99,6 +99,21 @@ def test_a_password_in_a_url_is_a_secret_whatever_the_setting_is_called():
     ]
 
 
+def test_a_compose_reference_in_a_url_is_read_whole():
+    environment = {
+        "USER_REF": "postgresql://${DB_USER:?set it}:acme-demo-not-a-real-password@db.acme-law.example/intake",
+        "SUFFIX": "postgresql://intake:${DB_PASSWORD:?set it}suffix@db.acme-law.example/intake",
+        "DEFAULT": "postgresql://intake:${DB_PASSWORD:-acme-demo-not-a-real-password}@db.acme-law.example/intake",
+        "BOTH_REFS": "postgresql://${DB_USER:?set it}:${DB_PASSWORD:?set it}@db.acme-law.example/intake",
+        "ASKED": "postgresql://${DB_USER}:${DB_PASSWORD?set it}@db.acme-law.example/intake",
+    }
+    assert [line.split(" is ")[0] for line in environment_problems("intake", environment)] == [
+        "intake: USER_REF",
+        "intake: SUFFIX",
+        "intake: DEFAULT",
+    ]
+
+
 def test_a_query_or_fragment_is_not_a_password_and_every_url_is_looked_at():
     environment = {
         "LOGIN_URL": "https://login.acme-law.example?next=intake:start@home",

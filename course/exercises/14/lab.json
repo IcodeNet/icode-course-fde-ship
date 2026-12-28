@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "Health, readiness and a clean stop",
-  "description": "Liveness and readiness probes the container platform calls, readiness checks run together with a time limit, and a clean stop on SIGTERM that refuses new work and waits for the work in flight, tested in memory with FastAPI and httpx.",
+  "description": "Liveness and readiness probes the container platform calls, readiness checks run together with a time limit, and a clean stop that marks the service not ready while it keeps serving, through a settle time and then until the work in flight is done, up to one deadline, tested in memory with FastAPI and httpx.",
   "runtime": "python",
   "entry": "main.py",
   "task": "Implement readiness, make_app and drain in main.py, then run the tests."
