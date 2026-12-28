@@ -1,6 +1,7 @@
-# Invented: the firm's rollback workflow for acme-law/intake (step 2.4). A person starts it with the environment and
-# the digest that rollback_command names; it runs the same deploy script as every release, as the same environment,
-# so production's required reviewer approves a rollback too. 000000000000 is the account id LocalStack plays, and
+# Invented: the firm's rollback workflow for acme-law/intake (step 2.4). A person starts it with the environment, the
+# digest and the running digest (from) that rollback_command names. It checks both again inside the concurrency
+# lock, then runs the same deploy script as every release, as the same environment, so production's required
+# reviewer approves a rollback too. 000000000000 is the account id LocalStack plays, and
 # eu-west-2 is AWS's London region.
 name: rollback
 on:

@@ -28,21 +28,43 @@ WRITE_NEEDS: dict[str, frozenset[str]] = {
 # The firm's order of jobs: (job, the job it must wait for, directly or through others).
 ORDER = (("build", "test"), ("scan", "build"))
 
-# Text in a checkout's `ref` or `repository`, or in a `run` command, that names the pull request's own code, not the
-# base repository's: its head (sha, ref or the fork's repository), its branch, or the merge commit GitHub makes of it
-# with the base. Its number alone is not here: `gh pr comment ${{ github.event.number }}` brings in no code, and a
-# ref built from the number is matched by PR_FETCH.
-PR_CODE = (
-    "github.event.pull_request.head.",
-    "github.head_ref",
-    "github.event.pull_request.merge_commit_sha",
+
+def context_path(*names: str) -> str:
+    """A pattern for a context path, each part written as .name or as ['name'] (GitHub accepts both, in any case):
+    context_path("github", "event", "number") matches github.event.number and GITHUB['event']["number"]."""
+    first, *rest = names
+    parts = "".join(rf"""(?:\.{name}\b|\[\s*['"]{name}['"]\s*\])""" for name in rest)
+    return rf"\b{first}{parts}"
+
+
+# Text in a checkout's `ref` or `repository`, a `run` command or an `env` value that names the pull request's own
+# code, not the base repository's: its head (sha, ref or the fork's repository), its branch (also the runner's
+# GITHUB_HEAD_REF variable), or the merge commit GitHub makes of it with the base. Matched in any case, as GitHub
+# reads context names.
+PR_CODE = re.compile(
+    "|".join(
+        [
+            context_path("github", "event", "pull_request", "head"),
+            context_path("github", "head_ref"),
+            context_path("github", "event", "pull_request", "merge_commit_sha"),
+            r"\bGITHUB_HEAD_REF\b",
+        ]
+    ),
+    re.IGNORECASE,
+)
+# The pull request's number. In a checkout's `ref` or `repository` it can only build a pull request ref, such as
+# format('refs/pull/{0}/merge', github.event.number); in a `run` it may not (`gh pr comment` brings in no code).
+PR_NUMBER = re.compile(
+    context_path("github", "event", "number") + "|" + context_path("github", "event", "pull_request", "number"),
+    re.IGNORECASE,
 )
 # A command or a ref that fetches the pull request's own code: `gh pr checkout`, or GitHub's pull request refs,
 # pull/<number>/head and pull/<number>/merge (with or without refs/ before them), the number written as digits or as
 # an expression.
 PR_FETCH = re.compile(r"gh pr checkout|\bpull/(?:\d|\$\{\{)")
-# What joins two shell commands in one `run`: &&, ||, ;, a pipe, or a new line.
-JOINS = re.compile(r"&&|\|\|?|;|\n")
+# What joins two shell commands in one `run`: &&, & (the first runs in the background), ||, ;, a pipe, or a
+# new line.
+JOINS = re.compile(r"&&?|\|\|?|;|\n")
 
 
 def load_workflow(name: str) -> dict[str, Any]:
@@ -171,16 +193,43 @@ def permission_problems(workflow: dict[str, Any]) -> list[str]:
     return problems
 
 
-def fetches_pr_code(step: dict[str, Any]) -> bool:
-    """True when a step brings the pull request's own code onto the runner: actions/checkout with a `ref` or a
-    `repository` that names it (PR_CODE) or one of its refs (PR_FETCH), or a `run` command that names it (PR_CODE:
-    a fetch, a checkout or a clone of its head, branch or fork) or fetches it (PR_FETCH)."""
+def pr_env_names(*envs: Any) -> frozenset[str]:
+    """The names, in any of the `env` mappings given (the workflow's, a job's, a step's), whose value names the pull
+    request's own code (PR_CODE): `env: {HEAD: ${{ github.event.pull_request.head.sha }}}` gives {"HEAD"}."""
+    return frozenset(
+        str(name) for env in envs if isinstance(env, dict) for name, value in env.items() if PR_CODE.search(str(value))
+    )
+
+
+def reads_env(text: str, names: frozenset[str]) -> bool:
+    """True when `text` reads one of `names`: as a shell variable ($NAME or ${NAME}) or as the env context
+    (env.NAME or env['NAME'])."""
+    return any(
+        re.search(rf"\$(?:{re.escape(name)}\b|\{{{re.escape(name)}\}})|{context_path('env', re.escape(name))}", text)
+        for name in names
+    )
+
+
+def fetches_pr_code(step: dict[str, Any], inherited: frozenset[str] = frozenset()) -> bool:
+    """True when a step brings the pull request's own code onto the runner.
+
+    For actions/checkout, in its `ref` and `repository`: PR_CODE, PR_NUMBER or PR_FETCH. For any other step, in its
+    `run`: PR_CODE or PR_FETCH (a fetch, a checkout or a clone of its head, branch or fork). Either way, also when the
+    text reads a name whose value names the code (reads_env), from the step's own `env` or from `inherited`, the
+    names the workflow's and the job's `env` give (pr_env_names).
+
+    What it does not follow: a step's outputs (steps.<id>.outputs), a shell variable set inside a `run`, and the
+    inputs of actions other than actions/checkout.
+    """
+    names = inherited | pr_env_names(step.get("env"))
     if "uses" in step and action(str(step["uses"])) == "actions/checkout":
         settings = step.get("with") or {}
         where = f"{settings.get('ref', '')} {settings.get('repository', '')}"
+        if PR_NUMBER.search(where):
+            return True
     else:
         where = str(step.get("run", ""))
-    return any(marker in where for marker in PR_CODE) or PR_FETCH.search(where) is not None
+    return PR_CODE.search(where) is not None or PR_FETCH.search(where) is not None or reads_env(where, names)
 
 
 def runs_more(step: dict[str, Any]) -> bool:
@@ -192,7 +241,8 @@ def runs_more(step: dict[str, Any]) -> bool:
 
 def pull_request_target_problems(workflow: dict[str, Any]) -> list[str]:
     """When `pull_request_target` starts the workflow, one line per job that brings the pull request's own code onto
-    the runner (fetches_pr_code) and then may run it, in the file's order: a step comes after the first one that
+    the runner (fetches_pr_code, given the names from pr_env_names of the workflow's and the job's `env`) and then
+    may run it, in the file's order: a step comes after the first one that
     brings it in, or a step that brings it in also runs more commands itself (runs_more), wherever it is.
 
     "<job>: on pull_request_target, checks out the pull request's own code and then runs more steps, with the base
@@ -206,7 +256,8 @@ def pull_request_target_problems(workflow: dict[str, Any]) -> list[str]:
     problems: list[str] = []
     for name, job in (workflow.get("jobs") or {}).items():
         steps = job.get("steps") or []
-        fetched = [index for index, step in enumerate(steps) if fetches_pr_code(step)]
+        names = pr_env_names(workflow.get("env"), job.get("env"))
+        fetched = [index for index, step in enumerate(steps) if fetches_pr_code(step, names)]
         if fetched and (fetched[0] < len(steps) - 1 or any(runs_more(steps[index]) for index in fetched)):
             problems.append(
                 f"{name}: on pull_request_target, checks out the pull request's own code and then runs more steps, "

@@ -535,8 +535,38 @@ PLANTED = [
     (
         "20",
         "a checkout of github.head_ref is not read as the pull request's code",
-        '    "github.head_ref",\n',
+        '            context_path("github", "head_ref"),\n',
         "",
+    ),
+    (
+        "20",
+        "bracket indexing such as head['sha'] is missed",
+        "|\\[\\s*['\"]{name}['\"]\\s*\\]",
+        "",
+    ),
+    (
+        "20",
+        "a number in a checkout ref, as format() builds one, is missed",
+        "        if PR_NUMBER.search(where):\n            return True\n",
+        "",
+    ),
+    (
+        "20",
+        "a head value through the workflow's or the job's env is missed",
+        '        names = pr_env_names(workflow.get("env"), job.get("env"))\n',
+        "        names = frozenset()\n",
+    ),
+    (
+        "20",
+        "a lone & is not read as joining two commands",
+        'JOINS = re.compile(r"&&?|\\|\\|?|;|\\n")',
+        'JOINS = re.compile(r"&&|\\|\\|?|;|\\n")',
+    ),
+    (
+        "20",
+        "a head value through a step's own env is missed",
+        '    names = inherited | pr_env_names(step.get("env"))\n',
+        "    names = inherited\n",
     ),
     (
         "20",
@@ -547,7 +577,7 @@ PLANTED = [
     (
         "20",
         "a checkout of the pull request's merge commit is not read as its code",
-        '    "github.event.pull_request.merge_commit_sha",\n',
+        '            context_path("github", "event", "pull_request", "merge_commit_sha"),\n',
         "",
     ),
     (
@@ -644,14 +674,14 @@ PLANTED = [
     (
         "24",
         "a deploy job that names a tag instead of the digest passes",
-        "if not any(uses_digest(step) for step in steps):",
+        "if not deploying or not all(uses_digest(step) for step in deploying):",
         "if False:",
     ),
     (
         "24",
         "a digest read through env is not seen by the check for a direct need of build",
-        'for key in ("with", "env")',
-        'for key in ("with",)',
+        'str(value) for step in steps for key in ("with", "env")',
+        'str(value) for step in steps for key in ("with",)',
     ),
     (
         "24",
@@ -668,8 +698,32 @@ PLANTED = [
     (
         "24",
         "an image named by a tag in a deploy command passes",
-        "for image in IMAGE_TAG.findall(run)]",
+        "for image in IMAGE_TAG.findall(text)]",
         "for image in []]",
+    ),
+    (
+        "24",
+        "a tag pinned by a digest after it is refused",
+        "(?![\\w./-]|@)",
+        "(?![\\w./-])",
+    ),
+    (
+        "24",
+        "a digest echoed by another step counts as deployed",
+        "if not deploying or not all(uses_digest(step) for step in deploying):",
+        "if not any(uses_digest(step) for step in steps):",
+    ),
+    (
+        "24",
+        "a tag written as an expression is missed",
+        "|\\$\\{\\{[^}]*\\}\\}",
+        "",
+    ),
+    (
+        "24",
+        "a tag passed through env is missed",
+        'str(value) for step in deploying for key in ("with", "env")',
+        'str(value) for step in deploying for key in ("with",)',
     ),
     (
         "24",
@@ -741,7 +795,7 @@ PLANTED = [
     (
         "28",
         "always() on a deploy job passes",
-        '        found = STATUS_CHECK.search(str(jobs[name].get("if", "")))',
+        '        found = STATUS_CHECK.search(normalise(str(jobs[name].get("if", ""))))',
         "        found = None",
     ),
     (
@@ -771,8 +825,8 @@ PLANTED = [
     (
         "28",
         "!success() in a deploy's if is not refused",
-        '|!\\s*success\\s*\\(\\s*\\)")',
-        '")',
+        'r"!?(?:always|failure|cancelled)\\(\\)|!success\\(\\)"',
+        'r"!?(?:always|failure|cancelled)\\(\\)"',
     ),
     (
         "28",
@@ -783,20 +837,44 @@ PLANTED = [
     (
         "28",
         "the simulator keeps the spaces in an if",
-        'condition = re.sub(r"\\s+", "", str(jobs[name].get("if", "")))',
-        'condition = str(jobs[name].get("if", ""))',
+        '    text = re.sub(r"\\s+", "", condition)\n',
+        "    text = condition\n",
     ),
     (
         "28",
-        "a gate step that ends in || true counts as the gate",
-        " and not JOINS.search(run)\n",
-        "\n",
+        "a step that only names gate_exit.py, or ends in || true, counts as the gate",
+        'GATE_RUN.fullmatch(str(step.get("run", "")).strip())',
+        'GATE_COMMAND in str(step.get("run", ""))',
     ),
     (
         "28",
         "a gate step with an if counts as the gate",
-        'if "if" not in step and GATE_COMMAND',
-        "if GATE_COMMAND",
+        'if "if" not in step and GATE_RUN',
+        "if GATE_RUN",
+    ),
+    (
+        "28",
+        "a gate run in the background counts as the gate",
+        "[^&|;!\\n]",
+        "[^|;!\\n]",
+    ),
+    (
+        "28",
+        "!failure() is simulated as failure()",
+        '        elif "!failure()" in condition:\n            runs = "failure" not in before\n',
+        "",
+    ),
+    (
+        "28",
+        "!(success()) is not read as !success()",
+        '    text = re.sub(rf"!\\({functions}\\)", r"!\\1()", text)\n',
+        "",
+    ),
+    (
+        "28",
+        "success() == false is not read as !success()",
+        '    text = re.sub(rf"{functions}(?:==false|!=true)|(?:false==|true!=){functions}", lambda m: f"!{m[1] or m[2]}()", text)\n',
+        "",
     ),
     (
         "28",

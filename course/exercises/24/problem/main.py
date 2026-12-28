@@ -25,9 +25,13 @@ BUILT_DIGEST = re.compile(r"\$\{\{\s*needs\.build\.outputs\.digest\s*\}\}")
 # the start of "docker buildx build".
 BUILDS = ("docker build", "docker image build")
 BUILD_ACTIONS = frozenset({"docker/build-push-action"})
-# An image named by a tag in a command, such as acme-law/intake:latest: a name with at least one "/", then ":" and a
-# tag. A tag can be pushed again to another image, so a deploy never names one.
-IMAGE_TAG = re.compile(r"[\w.-]+(?:/[\w.-]+)+:\w[\w.-]*")
+# An image named by a tag, such as intake:latest, acme-law/intake:latest or acme-law/intake:${{ github.sha }}: a name,
+# ":", and a tag or an expression. A tag can be pushed again to another image, so a deploy never names one on its
+# own. A tag followed by "@" and a digest (acme-law/intake:release@sha256:…, or @${{ … }}) is pinned by the digest,
+# and is not matched.
+IMAGE_TAG = re.compile(r"(?<![\w.:/-])[\w.-]+(?:/[\w.-]+)*:(?:\w[\w.-]*|\$\{\{[^}]*\}\})(?![\w./-]|@)")
+# A step that deploys: a `run` with the word deploy in it (./scripts/deploy.sh), or an action whose name has it.
+DEPLOY = re.compile(r"\bdeploy\b", re.IGNORECASE)
 
 
 class Deploy(BaseModel):
@@ -96,6 +100,12 @@ def uses_digest(step: dict[str, Any]) -> bool:
     return any(re.search(rf"\$(?:{re.escape(name)}\b|\{{{re.escape(name)}\}})", run) for name in names)
 
 
+def deploys(step: dict[str, Any]) -> bool:
+    """True when a step deploys (DEPLOY in its `run`, or in the name of the action it `uses`, without its ref)."""
+    action = str(step.get("uses", "")).rpartition("@")[0]
+    return DEPLOY.search(str(step.get("run", ""))) is not None or DEPLOY.search(action) is not None
+
+
 def environment_problems(answer: dict[str, Any]) -> list[str]:
     """What the repository's environments, as GitHub's REST API lists them, leave open. Empty means none.
 
@@ -124,9 +134,11 @@ def promotion_problems(workflow: dict[str, Any]) -> list[str]:
        - one of its steps builds an image (a `run` holding one of BUILDS, or a `uses` of an action in
          BUILD_ACTIONS, whatever the ref, its name compared in lower case): "<job> builds an image; deploy the digest
          the build job pushed."
-       - none of its steps uses the built digest (uses_digest): "<job> does not deploy needs.build.outputs.digest."
-       - for each image named by a tag (IMAGE_TAG) in a `run` that builds nothing (no BUILDS), once each, in order:
-         "<job> deploys <image>, a tag that can be pushed again; deploy the digest."
+       - it has no step that deploys (deploys), or a step that deploys does not itself use the built digest
+         (uses_digest; a digest echoed by another step does not count): "<job> does not deploy
+         needs.build.outputs.digest."
+       - for each image named by a tag (IMAGE_TAG) in a deploying step's `run`, `with` or `env` values, once each, in
+         order: "<job> deploys <image>, a tag that can be pushed again; deploy the digest."
        - it does not wait for build (upstream): "<job> does not wait for build."; or else it names BUILT_DIGEST
          anywhere (a `run`, `with` or `env` value) and build is not in its own needs: "<job> reads
          needs.build.outputs.digest but does not need build directly, so the value is empty." GitHub's needs

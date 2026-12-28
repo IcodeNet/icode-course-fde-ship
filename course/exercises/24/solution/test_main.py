@@ -168,7 +168,6 @@ def test_the_digest_may_be_named_in_a_run_an_input_or_an_env_with_or_without_spa
 
 def test_a_tag_or_another_output_is_not_the_built_digest():
     for step in (
-        {"run": "./deploy.sh acme-law/intake:${{ github.sha }}"},
         {"run": "./deploy.sh ${{ needs.build.outputs.tag }}"},
         {"run": "./deploy.sh ${{ needs.scan.outputs.digest }}"},
         {"env": {"DIGEST": "${{ needs.build.outputs.tag }}"}, "run": './deploy.sh "$DIGEST"'},
@@ -201,6 +200,44 @@ def test_reading_builds_digest_through_another_job_gives_an_empty_value():
     ]
 
 
+def test_the_deploy_step_itself_must_take_the_digest_and_name_no_tag():
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+
+    def found(*steps):
+        live = job(*steps, environment="production", needs=["build", "stage"])
+        return promotion_problems(pipeline(stage=staging, live=live))
+
+    missing = "live does not deploy needs.build.outputs.digest."
+    sha_tag = "live deploys acme-law/intake:${{ github.sha }}, a tag that can be pushed again; deploy the digest."
+    plain_tag = "live deploys intake:latest, a tag that can be pushed again; deploy the digest."
+    # An echo of the digest, then a deploy of a tag written as an expression.
+    assert found(
+        {"run": f"echo {DIGEST}"}, {"run": "./scripts/deploy.sh production acme-law/intake:${{ github.sha }}"}
+    ) == [
+        missing,
+        sha_tag,
+    ]
+    # A tag with no "/" in it, and a tag passed through env.
+    assert found({"run": f"echo {DIGEST}"}, {"run": "./scripts/deploy.sh production intake:latest"}) == [
+        missing,
+        plain_tag,
+    ]
+    through_env = {
+        "env": {"DIGEST": DIGEST, "IMAGE": "intake:latest"},
+        "run": 'echo "$DIGEST" && ./scripts/deploy.sh "$IMAGE"',
+    }
+    assert found(through_env) == [plain_tag]
+    # A deploy that names no image, after a step that only echoes the digest.
+    assert found({"env": {"DIGEST": DIGEST}, "run": 'echo "$DIGEST"'}, {"run": "./scripts/deploy.sh production"}) == [
+        missing
+    ]
+    # No step that deploys at all.
+    assert found({"run": f"echo {DIGEST}"}) == [missing]
+    # A tag pinned by the digest after it is fine, and so is a deploy action's input.
+    assert found({"run": f"./scripts/deploy.sh production intake:release@{DIGEST}"}) == []
+    assert found({"uses": "acme-law/deploy@" + "0" * 40, "with": {"image": f"intake@{DIGEST}"}}) == []
+
+
 def test_the_digest_must_reach_the_command_that_deploys():
     latest = "./scripts/deploy.sh production acme-law/intake:latest"
     for steps in (
@@ -218,6 +255,12 @@ def test_the_digest_must_reach_the_command_that_deploys():
     assert promotion_problems(pipeline(stage=staging, live=unread)) == [
         "live does not deploy needs.build.outputs.digest."
     ]
+    pinned = job(
+        {"run": f"./deploy.sh production acme-law/intake:release@{DIGEST}"},
+        environment="production",
+        needs=["build", "stage"],
+    )
+    assert promotion_problems(pipeline(stage=staging, live=pinned)) == []
     braced = job(
         {"env": {"IMAGE": DIGEST}, "run": "./deploy.sh ${IMAGE}"}, environment="production", needs=["build", "stage"]
     )

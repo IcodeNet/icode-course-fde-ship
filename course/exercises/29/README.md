@@ -23,7 +23,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 2.3 · Environments, approvals and promotion
 
 - **The problem.** Anyone who could run the workflow could deploy to production, from any branch, and production ran an image built again, never tested.
-- **Our approach.** A production environment with a required reviewer, prevent self-review, no administrator bypass and protected branches only, read from GitHub's REST answer; one build, promoted by its digest from staging to production, read by the deploy command itself through `env:`, with `build` in each deploy job's own `needs`; one deploy per environment at a time, in a `concurrency` group that rollbacks share; and a deploy record of what went where.
+- **Our approach.** A production environment with a required reviewer, prevent self-review and protected branches only, read from GitHub's REST answer, and administrators' bypass turned off, which the answer does not show, so it is checked in the environment's settings; one build, promoted by its digest from staging to production, read by the deploy command itself through `env:`, with `build` in each deploy job's own `needs`; one deploy per environment at a time, in a `concurrency` group that rollbacks share; and a deploy record of what went where.
 - **In production?** Yes. In a private repository, required reviewers need GitHub Enterprise; teams without it put the approval elsewhere (a change ticket the deploy script checks, say) and record it the same way.
 
 ### 2.4 · Rolling back

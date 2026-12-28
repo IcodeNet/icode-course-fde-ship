@@ -61,6 +61,10 @@ def test_a_gate_job_that_never_lets_the_gate_decide_is_refused():
         [{"run": "python gate_exit.py report.json; exit 0"}],
         [{"run": "python gate_exit.py report.json", "if": "${{ false }}"}],
         [{"run": "echo ok"}],
+        [{"run": "echo gate_exit.py"}],
+        [{"run": "python gate_exit.py report.json &"}],
+        [{"run": "python gate_exit.py report.json | tee gate.log"}],
+        [{"run": "! python gate_exit.py report.json"}],
         [],
     ):
         assert gate_problems(pipeline(**{"eval-gate": job("test", steps=steps)})) == [missing], steps
@@ -112,6 +116,9 @@ def test_a_status_check_in_a_deploy_jobs_if_is_named_as_written():
         ("cancelled()", "cancelled()"),
         ("${{ !success() }}", "!success()"),
         ("! success ( )", "!success()"),
+        ("${{ !(success()) }}", "!success()"),
+        ("${{ success() == false }}", "!success()"),
+        ("${{ !failure() }}", "!failure()"),
     ):
         workflow = pipeline(live=job("eval-gate", environment="production", **{"if": condition}))
         assert gate_problems(workflow) == [f"live runs with {named} in its if, so it can run when eval-gate fails."], (
@@ -180,6 +187,27 @@ def test_not_success_runs_only_when_something_upstream_did_not_succeed():
         workflow = pipeline(live=job("eval-gate", environment="production", **{"if": condition}))
         assert simulate(workflow, set())["live"] == "skipped", condition
         assert simulate(workflow, {"eval-gate"})["live"] == "success", condition
+
+
+def test_not_success_also_runs_after_a_job_upstream_was_skipped():
+    workflow = pipeline(side=job("not-a-job"), live=job("side", **{"if": "${{ !success() }}"}))
+    ended = simulate(workflow, set())
+    assert ended["side"] == "skipped" and ended["live"] == "success"
+
+
+def test_other_spellings_of_not_success_are_simulated_the_same():
+    for condition in ("${{ !(success()) }}", "${{ success() == false }}", "success() != true"):
+        workflow = pipeline(live=job("eval-gate", environment="production", **{"if": condition}))
+        assert simulate(workflow, set())["live"] == "skipped", condition
+        assert simulate(workflow, {"eval-gate"})["live"] == "success", condition
+
+
+def test_not_failure_runs_unless_something_upstream_failed():
+    workflow = pipeline(live=job("eval-gate", **{"if": "${{ !failure() }}"}))
+    assert simulate(workflow, set())["live"] == "success"
+    assert simulate(workflow, {"eval-gate"})["live"] == "skipped"
+    skipped = pipeline(side=job("not-a-job"), live=job("side", **{"if": "!failure()"}))
+    assert simulate(skipped, set())["live"] == "success"
 
 
 def test_failure_runs_only_after_a_failure_upstream():

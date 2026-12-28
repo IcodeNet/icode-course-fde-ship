@@ -18,11 +18,30 @@ HERE = Path(__file__).parent
 GATE = "eval-gate"
 # GitHub's status check functions other than success(). An `if:` that holds one replaces the default success(), so
 # its job can run after a job it needs has failed.
-STATUS_CHECK = re.compile(r"!?\s*\b(?:always|failure|cancelled)\s*\(\s*\)|!\s*success\s*\(\s*\)")
+STATUS_CHECK = re.compile(
+    r"!?(?:always|failure|cancelled)\(\)|!success\(\)"
+    r"|(?:always|failure|cancelled|success)\(\)(?:==|!=)|(?:==|!=)!?(?:always|failure|cancelled|success)\(\)"
+)
+
+
+def normalise(condition: str) -> str:
+    """An `if:` written one way, so one expression gets one answer: spaces taken out, then `!(f())` read as `!f()`,
+    `f()==false` and `f()!=true` as `!f()`, and `f()==true` and `f()!=false` as `f()`, for each status function f
+    (success, failure, always, cancelled). STATUS_CHECK and the simulator both read what this gives."""
+    text = re.sub(r"\s+", "", condition)
+    functions = r"(success|failure|always|cancelled)\(\)"
+    text = re.sub(rf"!\({functions}\)", r"!\1()", text)
+    text = re.sub(rf"{functions}(?:==false|!=true)|(?:false==|true!=){functions}", lambda m: f"!{m[1] or m[2]}()", text)
+    return re.sub(rf"{functions}(?:==true|!=false)|(?:true==|false!=){functions}", lambda m: f"{m[1] or m[2]}()", text)
+
+
 # The command in eval-gate that turns the gate's result into the job's exit code (course 5's gate_exit), and what joins
 # two shell commands in one `run` (&&, ||, ;, a pipe or a new line): `gate_exit.py report.json || true` never fails.
 GATE_COMMAND = "gate_exit.py"
-JOINS = re.compile(r"&&|\|\|?|;|\n")
+# A step that really runs the gate: Python on gate_exit.py, in the foreground, as the whole command (only arguments
+# after it). `echo gate_exit.py`, `… || true`, `…; exit 0`, a pipe, a second line or a trailing `&` (which runs it in
+# the background, so the step ends before the gate decides) do not match.
+GATE_RUN = re.compile(r"(?:python3?\s+)?(?:\S*/)?gate_exit\.py(?:\s+[^&|;!\n]*)?")
 
 Result = Literal["success", "failure", "skipped"]
 
@@ -73,14 +92,14 @@ def gate_problems(workflow: dict[str, Any]) -> list[str]:
        - on the job: "eval-gate has continue-on-error, so a failed gate does not fail the run."
        - on a step of the job, step by step, counted from 1: "eval-gate: step <n> has continue-on-error, so a blocked
          gate still lets the job succeed."
-    3. No step of GATE runs GATE_COMMAND on its own (its `run`, without surrounding spaces, holds GATE_COMMAND and
-       no JOINS) with no `if:`: "eval-gate has no step that runs gate_exit.py on its own, with no if:, so the job
-       can pass without the gate deciding."
+    3. No step of GATE, with no `if:`, whose `run` (without surrounding spaces) is all GATE_RUN: "eval-gate has no
+       step that runs gate_exit.py on its own, with no if:, so the job can pass without the gate deciding."
     4. For each deploy job (deploy_jobs), each that applies:
        - GATE is not upstream of it: "<job> does not wait for eval-gate."
-       - its `if:` holds a status check other than success(), or success() negated (STATUS_CHECK; the first one
-         found is named as written, without its spaces, such as always(), !cancelled() or !success()): "<job> runs
-         with <check> in its if, so it can run when eval-gate fails."
+       - its `if:`, normalised, holds a status check other than a plain success() (STATUS_CHECK: always(),
+         failure(), cancelled(), any of them negated, !success(), or a status function compared with == or !=; the
+         first one found is named as STATUS_CHECK matched it, such as always(), !cancelled() or !success()): "<job>
+         runs with <check> in its if, so it can run when eval-gate fails."
     """
     jobs: dict[str, Any] = workflow.get("jobs") or {}
     if GATE not in jobs:
@@ -96,7 +115,7 @@ def gate_problems(workflow: dict[str, Any]) -> list[str]:
     gate_steps = [
         step
         for step in jobs[GATE].get("steps") or []
-        if "if" not in step and GATE_COMMAND in (run := str(step.get("run", "")).strip()) and not JOINS.search(run)
+        if "if" not in step and GATE_RUN.fullmatch(str(step.get("run", "")).strip())
     ]
     if not gate_steps:
         problems.append(
@@ -106,9 +125,9 @@ def gate_problems(workflow: dict[str, Any]) -> list[str]:
     for name in deploy_jobs(workflow):
         if GATE not in upstream(workflow, name):
             problems.append(f"{name} does not wait for {GATE}.")
-        found = STATUS_CHECK.search(str(jobs[name].get("if", "")))
+        found = STATUS_CHECK.search(normalise(str(jobs[name].get("if", ""))))
         if found:
-            check = re.sub(r"\s+", "", found.group(0))
+            check = found.group(0)
             problems.append(f"{name} runs with {check} in its if, so it can run when {GATE} fails.")
     return problems
 
@@ -117,9 +136,11 @@ def simulate(workflow: dict[str, Any], failing: set[str]) -> dict[str, Result]:
     """How each job of a run ends when the jobs in `failing` fail if they run: GitHub's rules for jobs that need
     others, for the `if:` forms this course uses. Jobs in the file's order; a job is decided after every job it needs.
 
-    A job runs, or is skipped, by its `if:`, read with its spaces taken out (so `! cancelled()` is `!cancelled()`):
+    A job runs, or is skipped, by its `if:`, normalised (so `! cancelled()` is `!cancelled()`, and
+    `success() == false` is `!success()`):
     - holding always() or !cancelled(): it runs whatever happened before it;
-    - holding !success(): it runs only when a job upstream of it did not succeed;
+    - holding !success(): it runs only when a job upstream of it did not succeed (failed or was skipped);
+    - holding !failure(): it runs only when no job upstream of it failed;
     - holding failure(): it runs only when a job upstream of it failed;
     - holding cancelled() alone: it is skipped (this model has no cancelled runs);
     - anything else, or no `if:`, means success(): it runs only when every job upstream of it succeeded. The rest of
@@ -139,11 +160,13 @@ def simulate(workflow: dict[str, Any], failing: set[str]) -> dict[str, Result]:
         for need in needs(jobs[name]):
             decide(need, seen | {name})
         before = [ended.get(job, "skipped") for job in upstream(workflow, name)]
-        condition = re.sub(r"\s+", "", str(jobs[name].get("if", "")))
+        condition = normalise(str(jobs[name].get("if", "")))
         if "always()" in condition or "!cancelled()" in condition:
             runs = True
         elif "!success()" in condition:
             runs = any(result != "success" for result in before)
+        elif "!failure()" in condition:
+            runs = "failure" not in before
         elif "failure()" in condition:
             runs = "failure" in before
         elif "cancelled()" in condition:

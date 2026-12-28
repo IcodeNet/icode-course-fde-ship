@@ -248,6 +248,67 @@ def test_a_run_step_that_brings_in_the_head_the_branch_or_the_fork_is_the_pull_r
     assert found == [f"{name}: {PRT}" for name in ("sha", "branch", "clone", "cli", "lines")]
 
 
+def test_bracket_indexing_and_a_formatted_ref_are_the_pull_requests_code_too():
+    checkout = f"actions/checkout@{SHA}"
+    jobs = {
+        "bracket": job(
+            {"uses": checkout, "with": {"ref": "${{ github.event.pull_request.head['sha'] }}"}}, {"run": "make"}
+        ),
+        "all": job(
+            {"uses": checkout, "with": {"ref": "${{ github['event']['pull_request']['head']['sha'] }}"}},
+            {"run": "make"},
+        ),
+        "branch": job({"run": 'git checkout ${{ github["head_ref"] }}'}, {"run": "make"}),
+        "format": job(
+            {"uses": checkout, "with": {"ref": "${{ format('refs/pull/{0}/merge', github.event.number) }}"}},
+            {"run": "make"},
+        ),
+    }
+    found = pull_request_target_problems({"on": "pull_request_target", "jobs": jobs})
+    assert found == [f"{name}: {PRT}" for name in ("bracket", "all", "branch", "format")]
+
+
+def test_the_pull_requests_code_through_env_or_the_runners_variable_is_its_code_too():
+    head = "${{ github.event.pull_request.head.sha }}"
+    checkout = f"actions/checkout@{SHA}"
+    jobs = {
+        "step-env": job(
+            {"env": {"HEAD": head}, "run": "git fetch origin $HEAD && git checkout $HEAD"}, {"run": "make"}
+        ),
+        "braced": job({"env": {"HEAD": head}, "run": 'git fetch origin "${HEAD}"'}, {"run": "make"}),
+        "variable": job({"run": 'git fetch origin "$GITHUB_HEAD_REF" && git checkout FETCH_HEAD'}, {"run": "make"}),
+        "job-env": {
+            **job({"uses": checkout, "with": {"ref": "${{ env.PR_SHA }}"}}, {"run": "make"}),
+            "env": {"PR_SHA": head},
+        },
+        "workflow-env": job({"run": "git checkout $BRANCH"}, {"run": "make"}),
+        "capitals": job({"uses": checkout, "with": {"ref": "${{ GITHUB.HEAD_REF }}"}}, {"run": "make"}),
+    }
+    workflow = {"on": "pull_request_target", "env": {"BRANCH": "${{ github.head_ref }}"}, "jobs": jobs}
+    assert pull_request_target_problems(workflow) == [f"{name}: {PRT}" for name in jobs]
+
+
+def test_a_name_that_holds_something_else_is_not_the_pull_requests_code():
+    jobs = {
+        "other": job({"env": {"HEAD": "${{ github.sha }}"}, "run": "git checkout $HEAD"}, {"run": "make"}),
+        "unread": job(
+            {"env": {"HEAD": "${{ github.event.pull_request.head.sha }}"}, "run": "echo $HEADS"}, {"run": "make"}
+        ),
+    }
+    assert pull_request_target_problems({"on": "pull_request_target", "jobs": jobs}) == []
+
+
+def test_every_way_to_join_two_commands_counts_as_running_more():
+    jobs = {
+        "semicolon": job({"run": "gh pr checkout 7; make"}),
+        "background": job({"run": "gh pr checkout 7 & make"}),
+        "pipe": job({"run": "gh pr checkout 7 | tee log"}),
+        "or": job({"run": "gh pr checkout 7 || make"}),
+    }
+    found = pull_request_target_problems({"on": "pull_request_target", "jobs": jobs})
+    assert found == [f"{name}: {PRT}" for name in jobs]
+
+
 def test_the_pull_requests_code_brought_in_last_and_alone_is_data_only():
     jobs = {
         "checkout": job({"run": "make"}, {"uses": f"actions/checkout@{SHA}", "with": {"ref": HEAD_SHA}}),
