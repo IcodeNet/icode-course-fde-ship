@@ -61,6 +61,12 @@ def test_too_little_randomness_is_refused():
         pkce_pair(b"\x01" * 31)
 
 
+def test_too_much_randomness_is_refused_so_the_verifier_stays_within_128_characters():
+    assert len(pkce_pair(b"\x01" * 96)[0]) == 128
+    with pytest.raises(ValueError, match="at most 96 random bytes"):
+        pkce_pair(b"\x01" * 97)
+
+
 # start_sign_in: the URL, the server's record, and a different secret every time.
 
 
@@ -152,6 +158,39 @@ def test_an_error_from_the_provider_names_only_its_code():
     with pytest.raises(SignInError) as caught:
         finish_sign_in(pending, query, browser, idp, now=1.0)
     assert str(caught.value) == "The identity provider refused the sign-in: access_denied."
+
+
+def test_an_error_with_a_state_that_did_not_start_here_is_refused_as_such():
+    idp, pending, url, browser = started()
+    with pytest.raises(SignInError, match="did not start here"):
+        finish_sign_in(pending, {"state": "made-up", "error": "access_denied"}, browser, idp, now=1.0)
+    with pytest.raises(SignInError, match="did not start here"):
+        finish_sign_in(pending, {"error": "access_denied"}, browser, idp, now=1.0)
+
+
+def test_an_error_callback_uses_the_state_up():
+    idp, pending, url, browser = started()
+    query = {"state": query_of(url)["state"], "error": "access_denied"}
+    with pytest.raises(SignInError, match="refused the sign-in"):
+        finish_sign_in(pending, query, browser, idp, now=1.0)
+    assert pending == {}
+    with pytest.raises(SignInError, match="did not start here"):
+        finish_sign_in(pending, query, browser, idp, now=2.0)
+
+
+def test_an_error_code_rfc_6749_does_not_define_is_shown_as_unknown():
+    idp, pending, url, browser = started()
+    query = {"state": query_of(url)["state"], "error": "<b>Call the helpdesk to unlock your account</b>"}
+    with pytest.raises(SignInError) as caught:
+        finish_sign_in(pending, query, browser, idp, now=1.0)
+    assert str(caught.value) == "The identity provider refused the sign-in: unknown."
+
+
+def test_an_id_token_with_no_nonce_is_refused():
+    idp, pending, url, browser = started()
+    without_nonce = "&".join(part for part in url.split("&") if not part.startswith("nonce="))
+    with pytest.raises(SignInError, match="could not be checked"):
+        finish_sign_in(pending, idp.authorize(without_nonce), browser, idp, now=1.0)
 
 
 def test_a_code_from_another_sign_in_fails_its_verifier():

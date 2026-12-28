@@ -146,7 +146,10 @@ def test_the_service_answers_by_role():
 
 def test_the_service_answers_401_with_a_challenge_and_403_without_one():
     missing = call("GET", "/enquiries/E-1001")
-    assert missing.status_code == 401 and missing.headers["www-authenticate"].startswith("Bearer")
+    assert missing.status_code == 401 and missing.headers["www-authenticate"] == 'Bearer realm="acme-law-intake"'
+    bad = call("GET", "/enquiries/E-1001", person("fee-earner", iss="https://login.example/someone-else/v2.0"))
+    assert bad.status_code == 401
+    assert bad.headers["www-authenticate"] == 'Bearer realm="acme-law-intake", error="invalid_token"'
     refused = call("POST", "/enquiries/E-1001/decision", person("fee-earner"))
     assert refused.status_code == 403 and "www-authenticate" not in refused.headers
     assert refused.json() == {"detail": NOT_ALLOWED}
