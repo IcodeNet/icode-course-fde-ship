@@ -28,8 +28,10 @@ BUILD_ACTIONS = frozenset({"docker/build-push-action"})
 # An image named by a tag, such as intake:latest, acme-law/intake:latest or acme-law/intake:${{ github.sha }}: a name,
 # ":", and a tag or an expression. A tag can be pushed again to another image, so a deploy never names one on its
 # own. A tag followed by "@" and a digest (acme-law/intake:release@sha256:…, or @${{ … }}) is pinned by the digest,
-# and is not matched.
-IMAGE_TAG = re.compile(r"(?<![\w.:/-])[\w.-]+(?:/[\w.-]+)*:(?:\w[\w.-]*|\$\{\{[^}]*\}\})(?![\w./-]|@)")
+# and is not matched, and nor is the digest itself (the sha256:… after an "@").
+IMAGE_TAG = re.compile(r"(?<![\w.:/@-])[\w.-]+(?:/[\w.-]+)*:(?:\w[\w.-]*|\$\{\{[^}]*\}\})(?![\w./-]|@)")
+# What separates two shell commands in one `run`: &&, &, ||, |, ; or a new line.
+COMMANDS = re.compile(r"&&?|\|\|?|;|\n")
 # A step that deploys: a `run` with the word deploy in it (./scripts/deploy.sh), or an action whose name has it.
 DEPLOY = re.compile(r"\bdeploy\b", re.IGNORECASE)
 
@@ -90,14 +92,18 @@ def needs(job: dict[str, Any]) -> list[str]:
 
 
 def uses_digest(step: dict[str, Any]) -> bool:
-    """True when a step hands the built digest to what it runs: its `run` holds BUILT_DIGEST; or one of its `with`
-    values does (an action's input); or its `env` maps a name to BUILT_DIGEST and its `run` reads that name as $NAME
-    or ${NAME}. A digest set in `env` and never read, or echoed by one step while another deploys, is not used."""
-    run = str(step.get("run", ""))
-    if BUILT_DIGEST.search(run) or any(BUILT_DIGEST.search(str(v)) for v in (step.get("with") or {}).values()):
+    """True when a step hands the built digest to what deploys: one of its `with` values holds BUILT_DIGEST (an
+    action's input); or a command of its `run` that deploys (the run split at COMMANDS, each part with DEPLOY in it;
+    the whole run when no part has) holds BUILT_DIGEST, or reads as $NAME or ${NAME} a name its `env` maps to
+    BUILT_DIGEST. A digest set in `env` and never read, echoed on another line or by another step, is not used."""
+    if any(BUILT_DIGEST.search(str(value)) for value in (step.get("with") or {}).values()):
         return True
+    run = str(step.get("run", ""))
+    parts = COMMANDS.split(run)
+    commands = [part for part in parts if DEPLOY.search(part)] or [run]
     names = [str(name) for name, value in (step.get("env") or {}).items() if BUILT_DIGEST.search(str(value))]
-    return any(re.search(rf"\$(?:{re.escape(name)}\b|\{{{re.escape(name)}\}})", run) for name in names)
+    reads = [rf"\$(?:{re.escape(name)}\b|\{{{re.escape(name)}\}})" for name in names]
+    return any(BUILT_DIGEST.search(command) or any(re.search(read, command) for read in reads) for command in commands)
 
 
 def deploys(step: dict[str, Any]) -> bool:

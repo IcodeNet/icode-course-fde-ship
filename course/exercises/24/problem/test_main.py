@@ -226,7 +226,16 @@ def test_the_deploy_step_itself_must_take_the_digest_and_name_no_tag():
         "env": {"DIGEST": DIGEST, "IMAGE": "intake:latest"},
         "run": 'echo "$DIGEST" && ./scripts/deploy.sh "$IMAGE"',
     }
-    assert found(through_env) == [plain_tag]
+    assert found(through_env) == [missing, plain_tag]
+    # The digest read on one line and an image from elsewhere deployed on the next: only the deploying line counts.
+    for run in (
+        'echo "$DIGEST"\n./scripts/deploy.sh production "$IMAGE"',
+        'echo "$DIGEST" && ./scripts/deploy.sh "$IMAGE"',
+    ):
+        other = {"env": {"DIGEST": DIGEST, "IMAGE": "${{ inputs.image }}"}, "run": run}
+        assert found(other) == [missing], run
+    deploying_line = {"env": {"DIGEST": DIGEST}, "run": 'echo starting\n./scripts/deploy.sh production "$DIGEST"'}
+    assert found(deploying_line) == []
     # A deploy that names no image, after a step that only echoes the digest.
     assert found({"env": {"DIGEST": DIGEST}, "run": 'echo "$DIGEST"'}, {"run": "./scripts/deploy.sh production"}) == [
         missing
@@ -235,6 +244,11 @@ def test_the_deploy_step_itself_must_take_the_digest_and_name_no_tag():
     assert found({"run": f"echo {DIGEST}"}) == [missing]
     # A tag pinned by the digest after it is fine, and so is a deploy action's input.
     assert found({"run": f"./scripts/deploy.sh production intake:release@{DIGEST}"}) == []
+    literal = "sha256:" + "a" * 64
+    assert (
+        found({"env": {"DIGEST": DIGEST}, "run": f'./scripts/deploy.sh production "$DIGEST" intake:release@{literal}'})
+        == []
+    )
     assert found({"uses": "acme-law/deploy@" + "0" * 40, "with": {"image": f"intake@{DIGEST}"}}) == []
 
 

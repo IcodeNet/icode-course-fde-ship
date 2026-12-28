@@ -692,8 +692,8 @@ PLANTED = [
     (
         "24",
         "a digest set in env and never read counts as deployed",
-        '    return any(re.search(rf"\\$(?:{re.escape(name)}\\b|\\{{{re.escape(name)}\\}})", run) for name in names)',
-        "    return bool(names)",
+        "    return any(BUILT_DIGEST.search(command) or any(re.search(read, command) for read in reads) for command in commands)",
+        "    return bool(names) or any(BUILT_DIGEST.search(command) for command in commands)",
     ),
     (
         "24",
@@ -724,6 +724,18 @@ PLANTED = [
         "a tag passed through env is missed",
         'str(value) for step in deploying for key in ("with", "env")',
         'str(value) for step in deploying for key in ("with",)',
+    ),
+    (
+        "24",
+        "the digest after an @ is read as a tag",
+        "(?<![\\w.:/@-])",
+        "(?<![\\w.:/-])",
+    ),
+    (
+        "24",
+        "a digest read on another line of the deploying step counts",
+        "    commands = [part for part in parts if DEPLOY.search(part)] or [run]\n",
+        "    commands = [run]\n",
     ),
     (
         "24",
@@ -855,8 +867,8 @@ PLANTED = [
     (
         "28",
         "a gate run in the background counts as the gate",
-        "[^&|;!\\n]",
-        "[^|;!\\n]",
+        "[^&|;!<>\\n]",
+        "[^|;!<>\\n]",
     ),
     (
         "28",
@@ -875,6 +887,18 @@ PLANTED = [
         "success() == false is not read as !success()",
         '    text = re.sub(rf"{functions}(?:==false|!=true)|(?:false==|true!=){functions}", lambda m: f"!{m[1] or m[2]}()", text)\n',
         "",
+    ),
+    (
+        "28",
+        "a redirect to a file named gate_exit.py counts as running the gate",
+        "(?:[\\w.-]*/)*gate_exit",
+        "(?:\\S*/)?gate_exit",
+    ),
+    (
+        "28",
+        "a gate whose input is redirected counts as running the gate",
+        "[^&|;!<>\\n]",
+        "[^&|;!\\n]",
     ),
     (
         "28",

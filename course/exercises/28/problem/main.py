@@ -40,8 +40,9 @@ def normalise(condition: str) -> str:
 GATE_COMMAND = "gate_exit.py"
 # A step that really runs the gate: Python on gate_exit.py, in the foreground, as the whole command (only arguments
 # after it). `echo gate_exit.py`, `… || true`, `…; exit 0`, a pipe, a second line or a trailing `&` (which runs it in
-# the background, so the step ends before the gate decides) do not match.
-GATE_RUN = re.compile(r"(?:python3?\s+)?(?:\S*/)?gate_exit\.py(?:\s+[^&|;!\n]*)?")
+# the background, so the step ends before the gate decides) do not match, nor does a redirect (> or <), such as
+# `true>/tmp/gate_exit.py`, which writes a file and runs nothing.
+GATE_RUN = re.compile(r"(?:python3?\s+)?(?:[\w.-]*/)*gate_exit\.py(?:\s+[^&|;!<>\n]*)?")
 
 Result = Literal["success", "failure", "skipped"]
 
