@@ -319,6 +319,111 @@ def test_a_wrapper_before_deploy_sh_does_not_hide_it():
     ]
 
 
+def test_a_wrapper_option_that_takes_a_value_is_skipped_with_its_value():
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+
+    def found(run):
+        live = job({"env": {"DIGEST": DIGEST}, "run": run}, environment="production", needs=["build", "stage"])
+        return promotion_problems(pipeline(stage=staging, live=live))
+
+    missing = ["live does not deploy needs.build.outputs.digest."]
+    for run in (
+        'sudo -u deployer ./scripts/deploy.sh production "$DIGEST"',
+        'sudo -udeployer ./scripts/deploy.sh production "$DIGEST"',
+        'sudo --user=deployer -E ./scripts/deploy.sh production "$DIGEST"',
+        'sudo -g ops -D /srv ./scripts/deploy.sh production "$DIGEST"',
+        'env -u HOME -C /srv ./scripts/deploy.sh production "$DIGEST"',
+        'time -o deploy-time.txt -f %e ./scripts/deploy.sh production "$DIGEST"',
+    ):
+        assert found(run) == [], run
+    for run in (
+        'sudo -u deployer ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        'sudo -p "Password: " ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        'env -u HOME ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        'time -o t.txt ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+    ):
+        assert found(run) == missing, run
+
+
+def test_a_backslash_at_a_line_end_joins_lines_only_where_the_shell_joins_them():
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+
+    def found(run):
+        live = job({"env": {"DIGEST": DIGEST}, "run": run}, environment="production", needs=["build", "stage"])
+        return promotion_problems(pipeline(stage=staging, live=live))
+
+    missing = ["live does not deploy needs.build.outputs.digest."]
+    for run in (
+        # Inside single quotes a backslash and a new line are both kept as text.
+        "./scripts/deploy.sh 'customer\\\nsite' \"$DIGEST\"",
+        # Inside double quotes they are dropped, as outside quotes.
+        './scripts/deploy.sh production "$DIG\\\nEST"',
+    ):
+        assert found(run) == [], run
+    for run in (
+        # An escaped backslash at the end of a line is a backslash: the new line ends the command.
+        './scripts/deploy.sh production "$DIGEST" \\\\\n./scripts/deploy.sh production "$IMAGE"',
+        # In single quotes the program is ./scripts/dep, a backslash, a new line and loy.sh: not deploy.sh.
+        "'./scripts/dep\\\nloy.sh' production \"$DIGEST\"",
+        # A comment ends at the end of its line, backslash or not.
+        '# the tested image \\\n./scripts/deploy.sh production "$IMAGE"\n./scripts/deploy.sh production "$DIGEST"',
+    ):
+        assert found(run) == missing, run
+
+
+def test_deploy_sh_after_then_or_inside_brackets_on_one_line_is_still_the_deploy():
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+
+    def found(run):
+        live = job({"env": {"DIGEST": DIGEST}, "run": run}, environment="production", needs=["build", "stage"])
+        return promotion_problems(pipeline(stage=staging, live=live))
+
+    missing = ["live does not deploy needs.build.outputs.digest."]
+    for run in (
+        'if [ -n "$DIGEST" ]; then ./scripts/deploy.sh production "$DIGEST"; fi',
+        'for try in 1 2; do ./scripts/deploy.sh production "$DIGEST" && break; done',
+        '{ ./scripts/deploy.sh production "$DIGEST"; }',
+        '( ./scripts/deploy.sh production "$DIGEST" )',
+        'OUT=$(./scripts/deploy.sh production "$DIGEST")',
+        'OUT="$(./scripts/deploy.sh production "$DIGEST")"',
+        # After $( … ) closes, the double quotes go on: the ; and the deploy.sh in them are text.
+        './scripts/deploy.sh production "$DIGEST"; echo "$(date) ; ./scripts/deploy.sh production $IMAGE"',
+    ):
+        assert found(run) == [], run
+    for run in (
+        'if [ -n "$DIGEST" ]; then ./scripts/deploy.sh production "$IMAGE"; fi',
+        'if ./scripts/deploy.sh production "$IMAGE"; then ./scripts/deploy.sh production "$DIGEST"; fi',
+        'if false; then :; else ./scripts/deploy.sh production "$IMAGE"; fi; ./scripts/deploy.sh production "$DIGEST"',
+        '( ./scripts/deploy.sh production "$IMAGE" )',
+        '(./scripts/deploy.sh production "$IMAGE"); ./scripts/deploy.sh production "$DIGEST"',
+        'OUT=$(./scripts/deploy.sh production "$IMAGE")',
+        'OUT="$(./scripts/deploy.sh production "$IMAGE")"; ./scripts/deploy.sh production "$DIGEST"',
+        'OUT=`./scripts/deploy.sh production "$IMAGE"`; ./scripts/deploy.sh production "$DIGEST"',
+    ):
+        assert found(run) == missing, run
+
+
+def test_a_step_with_a_heredoc_that_names_deploy_sh_is_refused():
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+    good = {"env": {"DIGEST": DIGEST}, "run": './scripts/deploy.sh production "$DIGEST"'}
+
+    def found(*steps):
+        live = job(*steps, environment="production", needs=["build", "stage"])
+        return promotion_problems(pipeline(stage=staging, live=live))
+
+    missing = ["live does not deploy needs.build.outputs.digest."]
+    heredoc = {"env": {"DIGEST": DIGEST}, "run": 'bash <<EOF\n./scripts/deploy.sh production "$DIGEST"\nEOF'}
+    assert found(heredoc) == missing
+    assert found({"run": "bash <<'EOF'\nsh ./scripts/deploy.sh production \"$IMAGE\"\nEOF"}, good) == missing
+    # A heredoc in a step that does not name deploy.sh, and <<< or << in quotes, are not read as one.
+    assert found({"run": "cat <<EOF > notes.txt\nRelease notes\nEOF"}, good) == []
+    for run in (
+        './scripts/deploy.sh production "$DIGEST" <<< yes',
+        'echo "<<EOF"; ./scripts/deploy.sh production "$DIGEST"',
+    ):
+        assert found({"env": {"DIGEST": DIGEST}, "run": run}) == [], run
+
+
 def test_the_shell_s_quotes_escapes_and_expansions_are_read_as_the_shell_reads_them():
     staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
 

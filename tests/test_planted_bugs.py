@@ -739,9 +739,77 @@ PLANTED = [
     ),
     (
         "24",
-        "a backslash at the end of a line does not join it to the next",
-        '    text = run.replace("\\\\\\n", "")',
-        '    text = run.replace("\\\\\\n", " ")',
+        "a backslash at the end of a line joins it to the next with a space",
+        '        elif char == "\\\\" and after == "\\n":\n            index += 2\n',
+        '        elif char == "\\\\" and after == "\\n":\n            current.append(" ")\n            index += 2\n',
+    ),
+    (
+        "24",
+        "every backslash and new line is removed before the escapes are read",
+        "    found: list[str] = []\n    current: list[str] = []\n",
+        '    run = run.replace("\\\\\\n", "")\n    found: list[str] = []\n    current: list[str] = []\n',
+    ),
+    (
+        "24",
+        "a backslash and a new line inside single quotes are dropped",
+        '        if quote == "\'":\n            current.append(char)\n            if char == "\'":\n                quote = ""\n'
+        '        elif char == "\\\\" and after == "\\n":\n            index += 2\n            continue\n',
+        '        if char == "\\\\" and after == "\\n":\n            index += 2\n            continue\n'
+        '        elif quote == "\'":\n            current.append(char)\n            if char == "\'":\n                quote = ""\n',
+    ),
+    (
+        "24",
+        "a backslash and a new line inside double quotes are kept",
+        '        elif char == "\\\\" and after == "\\n":\n',
+        '        elif char == "\\\\" and after == "\\n" and not quote:\n',
+    ),
+    (
+        "24",
+        "an option's value is read as the program",
+        "            words = words[2:]\n",
+        "            words = words[1:]\n",
+    ),
+    (
+        "24",
+        "then, do, else and { hide deploy.sh",
+        "        elif words[0] in SHELL_WORDS:",
+        "        elif False:",
+    ),
+    (
+        "24",
+        "( does not cut the command",
+        '        elif char == "(":\n            opened.append((")", ""))\n            cut = True\n',
+        "",
+    ),
+    (
+        "24",
+        "$( inside double quotes is read as text",
+        '        elif char == "$" and after == "(":\n',
+        '        elif char == "$" and after == "(" and not quote:\n',
+    ),
+    (
+        "24",
+        "the double quotes do not go on after $( … ) closes",
+        "                quote = opened.pop()[1]\n            cut = True\n        elif char in",
+        "                opened.pop()\n            cut = True\n        elif char in",
+    ),
+    (
+        "24",
+        "a backtick does not cut the command",
+        '        elif char == "`":',
+        "        elif False:",
+    ),
+    (
+        "24",
+        "a heredoc's lines are read as commands",
+        "    if has_heredoc(run):\n        return False\n",
+        "",
+    ),
+    (
+        "24",
+        "a heredoc step that names deploy.sh counts only when deploy.sh is a command's program",
+        "    if has_heredoc(run) and DEPLOY_PROGRAM in run:\n        return True\n",
+        "",
     ),
     (
         "24",
@@ -758,8 +826,8 @@ PLANTED = [
     (
         "24",
         "a NAME=value setting is read as the program",
-        '        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0].startswith("-"):',
-        '        if words[0].startswith("-"):',
+        '        elif re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0].startswith("-"):',
+        '        elif words[0].startswith("-"):',
     ),
     (
         "24",

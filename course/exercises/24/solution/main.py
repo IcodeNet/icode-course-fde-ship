@@ -41,6 +41,25 @@ DEPLOY_ACTION = re.compile(r"\bdeploy\b", re.IGNORECASE)
 # Words that run the command after them: `sudo ./deploy.sh …` still runs deploy.sh. Their own options (-E, -i) and,
 # after env, its NAME=value settings are skipped too.
 WRAPPERS = frozenset({"env", "sudo", "exec", "command", "time", "nohup"})
+# The options of a wrapper that take the next word as their value: `sudo -u deployer ./deploy.sh` runs deploy.sh as
+# the user deployer, so deployer is skipped with -u. Written as one word (-udeployer, --user=deployer), an option is
+# one word to skip. From sudo's manual (https://www.sudo.ws/docs/man/sudo.man/), GNU env's
+# (https://www.gnu.org/software/coreutils/manual/html_node/env-invocation.html) and GNU time's
+# (https://www.gnu.org/software/time/).
+VALUE_OPTIONS = {
+    "sudo": frozenset(
+        {"-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "--close-from"}
+        | {"-D", "--chdir", "-T", "--command-timeout", "-U", "--other-user"}
+    ),
+    "env": frozenset({"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}),
+    "time": frozenset({"-o", "--output", "-f", "--format"}),
+}
+# The shell's own words that come before a command on the same line: `then ./deploy.sh …` and `{ ./deploy.sh …; }`
+# run deploy.sh. ( and $( are cut at in `commands`, so they never start a word.
+SHELL_WORDS = frozenset({"if", "then", "elif", "else", "while", "until", "do", "!", "{"})
+# A heredoc: `<<EOF`, then lines that the command reads as its input, up to a line `EOF`. `<<<` is a one-line string,
+# not a heredoc. The lines are text to the shell, and the check does not read them (see has_heredoc).
+HEREDOC = re.compile(r"(?<!<)<<(?!<)")
 
 
 class Deploy(BaseModel):
@@ -99,45 +118,77 @@ def needs(job: dict[str, Any]) -> list[str]:
 
 
 def commands(run: str) -> list[str]:
-    """The shell commands of a `run`, as the shell cuts them: a backslash at the end of a line joins it to the next
-    (with nothing between); outside quotes a backslash keeps the next character as text (`production\\;uk` is one
-    word); the text is cut at &&, &, ||, |, ; and new lines outside quotes, but not at the & of a redirect such as
-    2>&1 or &>; and a # that starts a word outside quotes starts a comment, which is dropped. Inside double quotes an
-    apostrophe is plain text. Empty commands are left out."""
-    text = run.replace("\\\n", "")
+    """The shell commands of a `run`, as the shell cuts them, empty ones left out:
+    - a backslash at the end of a line joins it to the next, with nothing between, outside quotes and inside double
+      quotes; inside single quotes both stay as text. An escaped backslash (`\\\\`) at the end of a line is a
+      backslash, and the new line after it ends the command;
+    - outside quotes a backslash keeps the next character as text (`production\\;uk` is one word), and inside double
+      quotes an apostrophe is plain text;
+    - the text is cut at &&, &, ||, |, ; and new lines outside quotes, but not at the & of a redirect such as 2>&1
+      or &>;
+    - it is cut at ( and ) and at $( and backticks, which run what is inside them: `OUT=$(./deploy.sh …)` holds the
+      command ./deploy.sh. A $( or a backtick inside double quotes runs a command too, and the quotes go on after it;
+    - a # that starts a word outside quotes starts a comment, which is dropped."""
     found: list[str] = []
     current: list[str] = []
     quote = ""
+    # For each ( or backtick still open: what closes it, and the quote that was open before it.
+    opened: list[tuple[str, str]] = []
     index = 0
-    while index < len(text):
-        char = text[index]
-        after = text[index + 1] if index + 1 < len(text) else ""
-        if quote:
+    while index < len(run):
+        char = run[index]
+        after = run[index + 1] if index + 1 < len(run) else ""
+        cut = False
+        if quote == "'":
             current.append(char)
-            if char == quote:
+            if char == "'":
                 quote = ""
-            elif char == "\\" and quote == '"' and after:
-                current.append(after)
-                index += 1
+        elif char == "\\" and after == "\n":
+            index += 2
+            continue
         elif char == "\\" and after:
             current += [char, after]
             index += 1
+        elif char == "$" and after == "(":
+            opened.append((")", quote))
+            quote, cut = "", True
+            index += 1
+        elif char == "`":
+            if opened and opened[-1][0] == "`":
+                quote = opened.pop()[1]
+            else:
+                opened.append(("`", quote))
+                quote = ""
+            cut = True
+        elif quote:
+            current.append(char)
+            if char == quote:
+                quote = ""
         elif char in "'\"":
             quote = char
             current.append(char)
         elif char == "#" and (not current or current[-1].isspace()):
-            while index < len(text) and text[index] != "\n":
+            while index < len(run) and run[index] != "\n":
                 index += 1
             continue
         elif char == "&" and ((current and current[-1] in "<>") or after == ">"):
             current.append(char)
+        elif char == "(":
+            opened.append((")", ""))
+            cut = True
+        elif char == ")":
+            if opened and opened[-1][0] == ")":
+                quote = opened.pop()[1]
+            cut = True
         elif char in "&|;\n":
-            found.append("".join(current))
-            current = []
+            cut = True
             if after == char and char in "&|":
                 index += 1
         else:
             current.append(char)
+        if cut:
+            found.append("".join(current))
+            current = []
         index += 1
     found.append("".join(current))
     return [command.strip() for command in found if command.strip()]
@@ -171,16 +222,23 @@ def shell_text(command: str) -> str:
 
 
 def program(command: str) -> str:
-    """The program a command runs, as the shell reads words (quotes taken off): its first word after any NAME=value
-    settings and any WRAPPERS with their options (and env's own settings), or "" when there is none."""
+    """The program a command runs, as the shell reads words (quotes taken off): its first word after any SHELL_WORDS,
+    any NAME=value settings and any WRAPPERS with their options (an option in VALUE_OPTIONS with the word after it),
+    and env's own settings, or "" when there is none."""
     try:
         words = shlex.split(command)
     except ValueError:
         words = command.split()
+    wrapper = ""
     while words:
-        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0].startswith("-"):
+        if words[0] in VALUE_OPTIONS.get(wrapper, ()):
+            words = words[2:]
+        elif re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0].startswith("-"):
             words = words[1:]
         elif words[0] in WRAPPERS:
+            wrapper = words[0]
+            words = words[1:]
+        elif words[0] in SHELL_WORDS:
             words = words[1:]
         else:
             break
@@ -207,22 +265,35 @@ def reads_digest(command: str, step: dict[str, Any]) -> bool:
     )
 
 
+def has_heredoc(run: str) -> bool:
+    """True when a `run` holds a heredoc (HEREDOC) where the shell reads it: outside quotes and comments."""
+    return any(HEREDOC.search(re.sub(r'"[^"]*"', '""', shell_text(command))) for command in commands(run))
+
+
 def deploys(step: dict[str, Any]) -> bool:
-    """True when a step deploys: it uses an action with DEPLOY_ACTION in its name (without its ref), or a command of
-    its `run` runs the deploy program (deploys_with)."""
+    """True when a step deploys: it uses an action with DEPLOY_ACTION in its name (without its ref), a command of its
+    `run` runs the deploy program (deploys_with), or its `run` holds a heredoc and names DEPLOY_PROGRAM anywhere, as
+    in `bash <<EOF` with ./deploy.sh on the lines after it."""
     action = str(step.get("uses", "")).rpartition("@")[0]
     if DEPLOY_ACTION.search(action):
         return True
-    return any(deploys_with(command) for command in commands(str(step.get("run", ""))))
+    run = str(step.get("run", ""))
+    if has_heredoc(run) and DEPLOY_PROGRAM in run:
+        return True
+    return any(deploys_with(command) for command in commands(run))
 
 
 def uses_digest(step: dict[str, Any]) -> bool:
     """True when a step that deploys hands it the built digest: one of its `with` values holds BUILT_DIGEST (a deploy
     action's input); or every command of its `run` that runs the deploy program reads the digest (reads_digest). A
-    digest echoed by another command, in a comment, or by another step does not count."""
+    digest echoed by another command, in a comment, or by another step does not count. A `run` with a heredoc is
+    not read, so it never counts."""
     if any(BUILT_DIGEST.search(str(value)) for value in (step.get("with") or {}).values()):
         return True
-    deploying = [command for command in commands(str(step.get("run", ""))) if deploys_with(command)]
+    run = str(step.get("run", ""))
+    if has_heredoc(run):
+        return False
+    deploying = [command for command in commands(run) if deploys_with(command)]
     return bool(deploying) and all(reads_digest(command, step) for command in deploying)
 
 
