@@ -212,11 +212,22 @@ def test_an_error_callback_uses_the_state_up():
 
 
 def test_an_error_code_rfc_6749_does_not_define_is_shown_as_unknown():
+    # A near miss of a known code (evil_required, like login_required) is unknown too.
+    for text in ("<b>Call the helpdesk to unlock your account</b>", "evil_required", "Access_Denied"):
+        idp, pending, url, browser = started()
+        query = {"state": query_of(url)["state"], "error": text}
+        with pytest.raises(SignInError) as caught:
+            finish_sign_in(pending, query, browser, idp, now=1.0)
+        assert str(caught.value) == "The identity provider refused the sign-in: unknown.", text
+
+
+def test_a_slow_error_callback_is_refused_for_its_age():
+    # The age is checked before the error, so a late error callback says it took too long, not the provider's code.
     idp, pending, url, browser = started()
-    query = {"state": query_of(url)["state"], "error": "<b>Call the helpdesk to unlock your account</b>"}
-    with pytest.raises(SignInError) as caught:
-        finish_sign_in(pending, query, browser, idp, now=1.0)
-    assert str(caught.value) == "The identity provider refused the sign-in: unknown."
+    query = {"state": query_of(url)["state"], "error": "access_denied"}
+    with pytest.raises(SignInError, match="took too long"):
+        finish_sign_in(pending, query, browser, idp, now=STATE_TTL_S + 1)
+    assert pending == {}
 
 
 def test_an_id_token_with_no_nonce_is_refused():

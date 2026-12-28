@@ -1459,6 +1459,15 @@ PLANTED = [
     ),
     (
         "44",
+        "the error is read before the age",
+        "    if now - started.at >= STATE_TTL_S:\n",
+        '    if "error" in query:\n'
+        '        code = query["error"] if query["error"] in OAUTH_ERRORS else "unknown"\n'
+        '        raise SignInError(f"The identity provider refused the sign-in: {code}.")\n'
+        "    if now - started.at >= STATE_TTL_S:\n",
+    ),
+    (
+        "44",
         "the error is read before the browser",
         "    if browser is None or not secrets.compare_digest(browser, started.browser):\n",
         '    if "error" in query:\n'

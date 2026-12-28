@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "The browser's sign-in",
-  "description": "The authorisation code flow with PKCE against a fake identity provider in memory: a fresh code verifier and challenge for each sign-in, a state used once and bound to the browser that started it, the ID token's nonce checked, the provider's errors shown by their code only, and a session cookie that is Secure, HttpOnly and SameSite.",
+  "description": "The authorisation code flow with PKCE against a fake identity provider in memory: a fresh code verifier and challenge for each sign-in, a state used once and bound to the browser that started it, the ID token's nonce checked, the provider's errors shown only as one of the codes the service knows, and only after the state is checked, and a session cookie that is Secure, HttpOnly and SameSite.",
   "runtime": "python",
   "entry": "main.py",
   "task": "Implement pkce_pair, start_sign_in, finish_sign_in and session_cookie in main.py, then run the tests."
