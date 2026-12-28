@@ -1902,6 +1902,8 @@ PLANTED = [
         "a rule with no protocol named as none",
         '            if rule.get("ip_protocol") in (None, ""):\n                protocol = "no protocol"\n            elif ',
         "            if ",
+    ),
+    (
         "60",
         "a price read through a float",
         'Decimal(prices["per_hour"][key])',
