@@ -46,6 +46,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-01-container",
+      "title": "Module 1 · A container the customer can run",
+      "exercises": [
+        {
+          "id": "image",
+          "title": "An image the IT team accepts",
+          "steps": [
+            "10"
+          ]
+        },
+        {
+          "id": "settings",
+          "title": "Settings checked at start-up",
+          "steps": [
+            "12"
+          ]
+        },
+        {
+          "id": "probes",
+          "title": "Health, readiness and a clean stop",
+          "steps": [
+            "14"
+          ]
+        },
+        {
+          "id": "scan",
+          "title": "What is inside the image",
+          "steps": [
+            "16"
+          ]
+        },
+        {
+          "id": "local-stack",
+          "title": "A local stack to run it with",
+          "steps": [
+            "18"
+          ]
+        },
+        {
+          "id": "module-01-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "19"
+          ]
+        }
+      ]
     }
   ]
 }

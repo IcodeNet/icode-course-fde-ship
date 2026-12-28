@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Settings checked at start-up",
+  "description": "The intake service's settings read from the environment with pydantic-settings, and a start-up that refuses to run with a missing or wrong setting, or one that breaks the firm's rules for staging and production, naming each variable and never its value.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement setting_errors, rule_problems and startup in main.py, then run the tests."
+}

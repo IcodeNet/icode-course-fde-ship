@@ -21,7 +21,12 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 0.1 | Start here | The goal, the main terms and the path, and what a customer's IT team looks for first in a Dockerfile | A review of the pilot's Dockerfile: an unpinned base image, secrets in `ENV` and `ARG`, `.env` copied in, a service only reachable inside its container, and root | Written |
 | 0.2 | The pilot's secrets | A committed secret is a spent secret: find every one, tell it from a placeholder or a reference, and never repeat it | A scan of the pilot's repository and a review that says what to change | Written |
 | 0.3 | Recap | What Module 0 solved | | Written |
-| 1 | A container the customer can run | A two-stage image pinned by digest, settings checked at start-up, health and readiness, a clean stop, a scan of the image, a local stack | The intake service's image | Coming soon |
+| 1.1 | An image the IT team accepts | Two stages pinned by digest, packages with their hashes, a numbered user that cannot change its code; the built image checked, not only the recipe | The intake service's Dockerfile and `.dockerignore`, and a check of `docker image inspect` | Written |
+| 1.2 | Settings checked at start-up | One image for every environment; settings read once and checked against the firm's rules, named by variable and never by value | A start-up that refuses to run with every reason | Written |
+| 1.3 | Health, readiness and a clean stop | Liveness says alive, readiness says ready; checks run together with a time limit; a drain that finishes the work in flight | The probes and the drain, tested in memory | Written |
+| 1.4 | What is inside the image | Block serious flaws that have a fix, watch the rest, waivers with an owner and an end date, licences checked from the SBOM | A gate over a scanner's report and an SBOM | Written |
+| 1.5 | A local stack to run it with | Ports on this computer only, secrets by reference, pinned images, services that wait until what they need is healthy | A check of the Compose stack with PostgreSQL and LocalStack | Written |
+| 1.6 | Recap | What Module 1 solved | | Written |
 | 2 | CI/CD with GitHub Actions | A workflow that tests, builds and scans; signing in to the cloud with OIDC; environments, approvals, promotion by digest and rollback; the eval gate as a job | The deployment pipeline | Coming soon |
 | 3 | Secrets and configuration | A secret store read at start-up, rotation without downtime, nothing secret in a log, secret scanning in CI | Secrets the firm controls | Coming soon |
 | 4 | Sign-in with OAuth and OIDC | Tokens checked on every request, roles and 403 (signed in but not allowed), the browser's sign-in, one service calling another, an audit log nobody can quietly change | Sign-in, roles and the audit log | Coming soon |
@@ -31,7 +36,7 @@ Every lesson connects a concept, the theory with links to official sources, chec
 
 The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. A module that is coming soon is shown by its number; it is listed in the workshop once its steps are written.
 
-**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4.
+**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4; Modules 0 and 1 are written.
 
 ## Where this course fits
 

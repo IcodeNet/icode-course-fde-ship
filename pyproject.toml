@@ -8,10 +8,14 @@ requires-python = ">=3.12"
 # `npm run setup` installs them into course/.venv, so the learner installs nothing else by hand. Each module adds the
 # libraries it uses when it is written; docs/course-plan.md lists them.
 dependencies = [
+  "fastapi==0.168.5",
+  "httpx==0.29.0",
   "mypy==2.5.0",
   "packaging==26.4",
   "pydantic==2.14.4",
+  "pydantic-settings==2.16.4",
   "pytest==9.2.0",
+  "pyyaml==6.0.5",
   "ruff==0.17.8",
   "uv==0.14.0",
 ]

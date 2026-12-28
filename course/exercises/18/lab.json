@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "A local stack to run it with",
+  "description": "The intake service's Docker Compose stack with its database and LocalStack, checked as data: ports bound to this computer only, secrets only by reference, pinned images, and services that wait until what they need is healthy.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement published_host, port_problems, environment_problems and compose_problems in main.py, then run the tests."
+}

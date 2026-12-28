@@ -33,8 +33,14 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `01` | 0.1 | Start here: the goal, the terms and the path |
 | `02` | 0.2 | The pilot's secrets |
 | `09` | 0.3 | Recap: what we learned (Module 0) |
+| `10` | 1.1 | An image the IT team accepts |
+| `12` | 1.2 | Settings checked at start-up |
+| `14` | 1.3 | Health, readiness and a clean stop |
+| `16` | 1.4 | What is inside the image |
+| `18` | 1.5 | A local stack to run it with |
+| `19` | 1.6 | Recap: what we learned (Module 1) |
 
-The free IDs `03`–`08` leave room for steps added later. [The course plan](course-plan.md) gives the IDs of Modules 1 to 7, which are coming soon; they are reserved here as each module is written.
+The free IDs `03`–`08`, `11`, `13`, `15` and `17` leave room for steps added later. [The course plan](course-plan.md) gives the IDs of Modules 2 to 7, which are coming soon; they are reserved here as each module is written.
 
 ## Plan the course
 
