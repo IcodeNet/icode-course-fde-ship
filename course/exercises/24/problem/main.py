@@ -126,7 +126,8 @@ def commands(run: str) -> list[str]:
     - the text is cut at &&, &, ||, |, ; and new lines outside quotes, but not at the & of a redirect such as 2>&1
       or &>;
     - it is cut at ( and ) outside quotes, so `( ./deploy.sh … )` holds the command ./deploy.sh. A command
-      substitution, $( … ) or backticks, is not read: the $( and the backticks stay in the command around them;
+      substitution, $( … ) or backticks, is not parsed: the $( is not a cut, but its closing ) is, so
+      `./deploy.sh $(echo production) "$DIGEST"` is cut in two and its digest is not read with deploy.sh;
     - a # that starts a word outside quotes starts a comment, which is dropped."""
     found: list[str] = []
     current: list[str] = []
@@ -209,7 +210,8 @@ def program(command: str) -> str:
     """The program a command runs, as the shell reads words (quotes taken off): its first word after any SHELL_WORDS,
     any NAME=value settings and any WRAPPERS with their options (an option in VALUE_OPTIONS with the word after it),
     and env's own settings, or "" when there is none. After env's -S, the word after it is split into words, which
-    come first: `env -S './deploy.sh p' "$DIGEST"` runs ./deploy.sh."""
+    come first: `env -S "./deploy.sh production" "$DIGEST"` runs ./deploy.sh. Only an unquoted or double-quoted
+    value of -S is read as env reads it: inside single quotes env itself reads the value differently."""
     words = split(command)
     wrapper = ""
     while words:
@@ -275,8 +277,8 @@ def reads_digest(command: str, step: dict[str, Any]) -> bool:
 
 
 def deploys(step: dict[str, Any]) -> bool:
-    """True when a step deploys: it uses an action with DEPLOY_ACTION in its name (without its ref), a command of its
-    `run` runs the deploy program (deploys_with)."""
+    """True when a step deploys: it uses an action with DEPLOY_ACTION in its name (without its ref), or a command of
+    its `run` runs the deploy program (deploys_with)."""
     action = str(step.get("uses", "")).rpartition("@")[0]
     if DEPLOY_ACTION.search(action):
         return True
