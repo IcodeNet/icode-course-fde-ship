@@ -38,14 +38,19 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 3.3 | Nothing secret in a log | Secrets by value, and names, emails and UK phone numbers in a normal form, out of every line and traceback | A logging filter | Written |
 | 3.4 | Secret scanning in CI | Every commit of a pull request, not only the last; an allow-list by fingerprint | A scan of a recorded pull request, and a pre-commit hook | Written |
 | 3.5 | Recap | What Module 3 solved | | Written |
-| 4 | Sign-in with OAuth and OIDC | Tokens checked on every request, roles and 403 (signed in but not allowed), the browser's sign-in, one service calling another, an audit log nobody can quietly change | Sign-in, roles and the audit log | Coming soon |
+| 4.1 | Checking a token | A token from the firm's identity provider on every request: the key found by its `kid`, a rotation taken without a restart, and a 401 that says how to sign in, never why | The token check, with a key cache that follows Microsoft's advice | Written |
+| 4.2 | Roles and 403 | The firm's groups as roles, each route open to the least set, nothing by default, and 403 for a signed-in person without the right | Roles, the decision for each request, and a check of the route table | Written |
+| 4.3 | The browser's sign-in | The authorisation code flow with PKCE, a state used once and bound to the browser, the nonce checked, a cookie scripts cannot read | The sign-in against a fake identity provider in memory | Written |
+| 4.4 | One service calling another | The service signed in as itself, with no secret, for one audience at a time; a person's token never passed on | The token request, a cache renewed early, and the outgoing headers | Written |
+| 4.5 | An audit log nobody can quietly change | Who, what and when for every view and change, chained by hashes and anchored, with no client's words in it | The log, and a check that finds an edit, a removal and a cut end | Written |
+| 4.6 | Recap | What Module 4 solved | | Written |
 | 5 | Network limits and data residency | Terraform plans read before anything is created, UK regions only, a private network, an egress allow-list, encryption and retention | The infrastructure, checked | Coming soon |
 | 6 | Cost alerts and handover | An estimate, budgets and alerts as code, alert rules you have tested, a runbook and a restore drill | The handover pack | Coming soon |
 | 7 | Capstone (advanced) | The acme-law client intake assistant | Deployed in the firm's environment and handed over | Coming soon |
 
 The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. A module that is coming soon is shown by its number; it is listed in the workshop once its steps are written.
 
-**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4; Modules 0 to 3 are written.
+**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4, which are written.
 
 ## Where this course fits
 

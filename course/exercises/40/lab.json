@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Checking a token",
+  "description": "Every request to the intake service carries an access token from the firm's identity provider: the signing key found in its JWKS by kid, a key rotation taken without a restart and without letting made-up tokens hammer the provider, the token's signature, issuer, audience and times checked, and a 401 with a WWW-Authenticate header that says how to sign in and never why the token failed.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement find_key, signing_key, check_token, bearer_token and challenge in main.py, then run the tests."
+}
