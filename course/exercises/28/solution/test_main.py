@@ -65,11 +65,30 @@ def test_a_gate_job_that_never_lets_the_gate_decide_is_refused():
         [{"run": "python gate_exit.py report.json &"}],
         [{"run": "python gate_exit.py report.json | tee gate.log"}],
         [{"run": "! python gate_exit.py report.json"}],
+        [{"run": "true>/tmp/gate_exit.py"}],
+        [{"run": "python gate_exit.py report.json\nexit 0"}],
+        [{"run": "python gate_exit.py\nexit 0"}],
         [],
     ):
         assert gate_problems(pipeline(**{"eval-gate": job("test", steps=steps)})) == [missing], steps
     two_lines = [{"run": "python -m pytest evals -q\n"}, {"run": "  python gate_exit.py report.json\n"}]
     assert gate_problems(pipeline(**{"eval-gate": job("test", steps=two_lines)})) == []
+
+
+def test_a_real_gate_run_may_name_its_path_and_redirect_its_output():
+    for run in (
+        'python gate_exit.py "report>review.json"',
+        "python gate_exit.py report.json > gate.log",
+        "python3 gate_exit.py report.json 2>/dev/null",
+        "python gate_exit.py < report.json",
+        "$GITHUB_WORKSPACE/gate_exit.py report.json",
+        "~/gate_exit.py report.json",
+        "./scripts/gate_exit.py report.json",
+        "python gate_exit.py report.json > gate.log 2>&1",
+        "python gate_exit.py report.json &> gate.log",
+        "./tools!v2/gate_exit.py report.json",
+    ):
+        assert gate_problems(pipeline(**{"eval-gate": job("test", steps=[{"run": run}])})) == [], run
 
 
 def test_continue_on_error_as_an_expression_on_the_gate_is_refused():
