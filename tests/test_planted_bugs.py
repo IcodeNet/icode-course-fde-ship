@@ -1885,6 +1885,24 @@ PLANTED = [
         "        elif key != FIRM_KEY:",
         "        elif False:",
     ),
+    (
+        "52",
+        "any resource's replica list read as a table's",
+        '(after.get("replica") or []) if type_ == "aws_dynamodb_table" else []',
+        '(after.get("replica") or [])',
+    ),
+    (
+        "54",
+        "a protocol written as a number named by its number alone",
+        '                protocol = f"protocol {protocol}"\n',
+        "                pass\n",
+    ),
+    (
+        "54",
+        "a rule with no protocol named as none",
+        '            if rule.get("ip_protocol") in (None, ""):\n                protocol = "no protocol"\n            elif ',
+        "            if ",
+    ),
 ]
 
 

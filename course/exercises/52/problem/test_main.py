@@ -144,6 +144,12 @@ def test_a_replica_whose_region_is_not_known_until_apply_is_named():
     ]
 
 
+def test_only_a_tables_replicas_are_read_as_its_copies():
+    # A secret's replica block names its copy by `region`, not `region_name`: it is not a table's replica.
+    secret = {"region": "eu-west-2", "replica": [{"region": "eu-west-2"}]}
+    assert residency_problems(plan(resource("aws_secretsmanager_secret.model_key", secret)), {}) == []
+
+
 def test_a_resource_with_no_region_of_its_own_is_named():
     found = residency_problems(plan(resource("aws_db_instance.intake", {"identifier": "acme-law-intake"})), {})
     assert found == ["aws_db_instance.intake has no region of its own; set its region or location."]
