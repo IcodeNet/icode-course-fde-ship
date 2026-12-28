@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Handover",
+  "description": "The intake assistant handed to the firm's IT provider: every gh workflow run command in the runbook checked against the pipeline's inputs now, and a checklist closed only when the restore drill met the firm's targets, the firm owns everything and has run every entry.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement out_of_step and open_items in main.py, then run the tests."
+}

@@ -327,6 +327,75 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-07-capstone",
+      "title": "Module 7 · Capstone (advanced): the acme-law client intake assistant",
+      "exercises": [
+        {
+          "id": "brief-data-map",
+          "title": "The brief and the data map",
+          "steps": [
+            "70"
+          ]
+        },
+        {
+          "id": "intake-service",
+          "title": "The intake service",
+          "steps": [
+            "71"
+          ]
+        },
+        {
+          "id": "image-pipeline",
+          "title": "The image and the pipeline",
+          "steps": [
+            "72"
+          ]
+        },
+        {
+          "id": "secrets-roles",
+          "title": "Secrets, sign-in and roles",
+          "steps": [
+            "73"
+          ]
+        },
+        {
+          "id": "audit-log",
+          "title": "The audit log",
+          "steps": [
+            "74"
+          ]
+        },
+        {
+          "id": "infrastructure",
+          "title": "The infrastructure",
+          "steps": [
+            "75"
+          ]
+        },
+        {
+          "id": "cost-alerts",
+          "title": "Cost and alerts",
+          "steps": [
+            "76"
+          ]
+        },
+        {
+          "id": "handover",
+          "title": "Handover",
+          "steps": [
+            "77"
+          ]
+        },
+        {
+          "id": "module-07-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "79"
+          ]
+        }
+      ]
     }
   ]
 }

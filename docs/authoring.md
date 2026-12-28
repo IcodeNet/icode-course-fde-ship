@@ -68,8 +68,17 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `66` | 6.4 | The runbook |
 | `68` | 6.5 | A restore drill and the handover |
 | `69` | 6.6 | Recap: what we learned (Module 6) |
+| `70` | 7.1 | The brief and the data map |
+| `71` | 7.2 | The intake service |
+| `72` | 7.3 | The image and the pipeline |
+| `73` | 7.4 | Secrets, sign-in and roles |
+| `74` | 7.5 | The audit log |
+| `75` | 7.6 | The infrastructure |
+| `76` | 7.7 | Cost and alerts |
+| `77` | 7.8 | Handover |
+| `79` | 7.9 | Recap: what we learned (Module 7) |
 
-The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27`, `31`, `33`, `35`, `37`, `38`, `41`, `43`, `45`, `47`, `51`, `53`, `55`, `57`, `61`, `63`, `65` and `67` leave room for steps added later. [The course plan](course-plan.md) gives the IDs of Module 7, which is coming soon; they are reserved here when it is written.
+The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27`, `31`, `33`, `35`, `37`, `38`, `41`, `43`, `45`, `47`, `51`, `53`, `55`, `57`, `61`, `63`, `65`, `67` and `78` leave room for steps added later.
 
 ## Plan the course
 

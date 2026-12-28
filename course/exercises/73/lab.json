@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Secrets, sign-in and roles",
+  "description": "Modules 3 and 4 for the intake assistant: the model key's current version read from the secret store's recorded answers, or no start; and who reads which enquiry from a signed-in person's groups: intake officers every new enquiry, a fee-earner only their own team's.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement model_key, access and can_read in main.py, then run the tests."
+}

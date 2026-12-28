@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The infrastructure",
+  "description": "Module 5 for the intake assistant in one check of its plan: every resource in a UK region, the model deployment of a type that processes in the geography with a recorded check of its model, nothing public, the egress allow-list exactly three hosts, and documents deleted after 30 days.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement residency_problems and boundary_problems in main.py, then run the tests."
+}

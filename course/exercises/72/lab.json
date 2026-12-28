@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The image and the pipeline",
+  "description": "Modules 1 and 2 for the intake assistant: every image stage pinned by digest and a numbered user that is not root; a pipeline in which no deploy can run before the tests and the scan, only deploy jobs may ask for a cloud token, and every action is pinned by commit.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement image_problems, upstream and pipeline_problems in main.py, then run the tests."
+}

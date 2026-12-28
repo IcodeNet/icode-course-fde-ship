@@ -108,6 +108,14 @@ LEARNER_FUNCTIONS = {
     "64": ["forecast", "is_spike", "play", "scenario_problems"],
     "66": ["dispatch_inputs", "command_problems", "runbook_problems"],
     "68": ["drill_problems", "is_firms", "handover_problems"],
+    "70": ["flow_problems", "data_map_problems"],
+    "71": ["grounding_problems", "intake_form", "extract"],
+    "72": ["image_problems", "upstream", "pipeline_problems"],
+    "73": ["model_key", "access", "can_read"],
+    "74": ["entries_for", "record", "log_problems"],
+    "75": ["residency_problems", "boundary_problems"],
+    "76": ["budget_amount", "budget_problems"],
+    "77": ["out_of_step", "open_items"],
 }
 
 

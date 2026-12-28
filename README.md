@@ -56,11 +56,19 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 6.4 | The runbook | Every task and every alert with a command, who may run it and how to check it; each command checked against the pipeline's workflows and inputs | A runbook as data, and its check | Written |
 | 6.5 | A restore drill and the handover | A restore into a new database, timed from the failure against the firm's RTO and RPO and counted table by table; everything owned and run by the firm | Checks of the drill and of the handover | Written |
 | 6.6 | Recap | What Module 6 solved | | Written |
-| 7 | Capstone (advanced) | The acme-law client intake assistant | Deployed in the firm's environment and handed over | Coming soon |
+| 7.1 | The brief and the data map | The capstone starts from the firm's brief, and every flow of personal data in the UK with a purpose and a retention | A check of the data map against the brief | Written |
+| 7.2 | The intake service | The model's reply read into the intake form: every name exactly as written, every date from the client's own words or missing, conflicts listed for a person | The form, from recorded replies | Written |
+| 7.3 | The image and the pipeline | Modules 1 and 2 applied: every stage pinned, a numbered user, no deploy before the tests and the scan | Checks of the image and the pipeline | Written |
+| 7.4 | Secrets, sign-in and roles | Modules 3 and 4 applied: the current model key or no start; intake officers and fee-earners each see their part | The start-up and the reading rule | Written |
+| 7.5 | The audit log | Every view, export and change, one chained entry per enquiry, checked against the service's own request log | The log and its check | Written |
+| 7.6 | The infrastructure | Module 5 applied: the UK, the model's processing included, nothing public, three hosts out, 30 days | One check of the plan | Written |
+| 7.7 | Cost and alerts | Module 6 applied: each budget the estimate with 20% to spare, with an owner and a forecast alert | A check of the budgets | Written |
+| 7.8 | Handover | The runbook in step with the pipeline, and a checklist closed only when the firm owns and has run everything | The handover checklist | Written |
+| 7.9 | Recap | What Module 7 and the course solved | | Written |
 
-The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. A module that is coming soon is shown by its number; it is listed in the workshop once its steps are written.
+The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module.
 
-**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4; Module 5 is further reading on securing. Edition 10, "Handover and hiring" (Tuesday 2 February 2027), has Module 6 as further reading beside course 8.
+**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4; Module 5 is further reading on securing. Edition 10, "Handover and hiring" (Tuesday 2 February 2027), has Modules 6 and 7 as further reading beside course 8.
 
 ## Where this course fits
 

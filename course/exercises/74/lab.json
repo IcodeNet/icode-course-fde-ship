@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The audit log",
+  "description": "Step 4.5's chained audit log for the intake assistant: one entry per enquiry for every view, export and change, each with the hash of the one before, and the day's log checked against the service's own request log, so an export left out is found.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement entries_for, record and log_problems in main.py, then run the tests."
+}

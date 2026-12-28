@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The brief and the data map",
+  "description": "The capstone's start: the firm's brief for the client intake assistant, and a data map of where each piece of personal data in an enquiry goes, each flow checked for a UK region, a purpose and a retention, and every item in the brief mapped.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement flow_problems and data_map_problems in main.py, then run the tests."
+}

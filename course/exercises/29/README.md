@@ -18,7 +18,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 
 - **The problem.** The pilot deployed with an AWS access key stored in GitHub, which works for anyone who copies it.
 - **Our approach.** GitHub's OIDC token, traded for a role whose trust policy names one repository's production environment in full: the audience exactly `sts.amazonaws.com`, the subject `repo:acme-law/intake:environment:production`, no wildcard and no prefix; and Azure's federated credential, which matches exactly.
-- **In production?** Yes. One role per environment with only the permissions its deploy needs, trust policies written as code (Module 5's Terraform, coming soon: [course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md)) and checked in CI, and the move to GitHub's numeric-id subjects made before the repository is ever renamed.
+- **In production?** Yes. One role per environment with only the permissions its deploy needs, trust policies written as code ([Module 5's Terraform](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/course/exercises/50/README.md)) and checked in CI, and the move to GitHub's numeric-id subjects made before the repository is ever renamed.
 
 ### 2.3 · Environments, approvals and promotion
 
@@ -30,7 +30,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 
 - **The problem.** The only way back was to build an old commit again: slow, and untested.
 - **Our approach.** From the deploy record: what runs now, the latest earlier image that succeeded in the same environment, and a rollback through the same pipeline with that digest, started by a person with typed inputs passed safely to the shell, and checked again inside the lock against what runs and against the record.
-- **In production?** Yes, with database changes made in steps the previous image can live with, and the rollback practised before it is needed (Module 6's restore drill, coming soon: [course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md)).
+- **In production?** Yes, with database changes made in steps the previous image can live with, and the rollback practised before it is needed ([Module 6's restore drill](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/course/exercises/68/README.md)).
 
 ### 2.5 · The eval gate as a job
 

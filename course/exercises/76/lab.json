@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Cost and alerts",
+  "description": "Module 6 for the intake assistant: each budget at least step 6.1's estimate with 20% to spare, rounded up to a whole unit, with an owner at the firm and an alert on forecast spend.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement budget_amount and budget_problems in main.py, then run the tests."
+}

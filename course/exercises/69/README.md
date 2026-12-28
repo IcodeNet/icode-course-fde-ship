@@ -86,4 +86,4 @@ explanation: >-
 - [Course 2's cost ledger](https://github.com/IcodeNet/icode-course-fde-models/blob/main/course/exercises/62/README.md), [course 5's alert rules as tested code](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/course/exercises/68/README.md) and [course 1's handover note](https://github.com/IcodeNet/icode-course-fde-python/blob/main/course/exercises/67/README.md)
 - [Course 8, The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone), whose Module 6 assembles a whole engagement's handover pack
 
-**Next:** Module 7, the capstone, coming soon ([course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md)), puts every module together in the acme-law client intake assistant, deployed in the firm's environment and handed over.
+**Next:** [Module 7, the capstone](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/course/exercises/70/README.md), puts every module together in the acme-law client intake assistant, deployed in the firm's environment and handed over.
