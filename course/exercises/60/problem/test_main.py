@@ -84,6 +84,14 @@ def test_the_recorded_week_scaled_to_a_month():
     assert model_cost(LEDGER, 31) == Decimal("10.62") / 7 * 31
 
 
+def test_a_cost_that_comes_out_exact_stays_exact():
+    # 0.01375 over 7 days, for 28 days, is exactly 0.055: divided first it is 0.05499..., which rounds to 0.05.
+    week = ledger("0.01375", start="2027-01-01")
+    week["to"] = "2027-01-07"
+    assert model_cost(week, 28) == Decimal("0.055")
+    assert estimate(plan(), PRICES, week, 2027, 2)["total"] == Decimal("0.06")
+
+
 def test_a_ledger_counts_its_first_and_last_day():
     assert model_cost(ledger("1.00", "2.00"), 30) == Decimal("45")
     assert model_cost(ledger("3.00"), 31) == Decimal("93")

@@ -7,6 +7,7 @@ recorded plan. No GitHub, no cloud and no network. Run it with `python main.py`.
 """
 
 import json
+import re
 import shlex
 from pathlib import Path
 from typing import Any
@@ -44,9 +45,24 @@ def pipeline() -> dict[str, str]:
     return {name: (HERE / name).read_text(encoding="utf-8") for name in WORKFLOWS}
 
 
+class WorkflowLoader(yaml.SafeLoader):  # type: ignore[misc]
+    """pyyaml's safe loader with YAML 1.2's booleans, as GitHub reads a workflow: only true and false are booleans,
+    so a key or an input named on, off, yes or no stays a name."""
+
+
+WorkflowLoader.yaml_implicit_resolvers = {
+    first: [(tag, pattern) for tag, pattern in resolvers if tag != "tag:yaml.org,2002:bool"]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+WorkflowLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF")
+)
+
+
 def read_workflow(text: str) -> dict[str, Any]:
-    """A workflow read with pyyaml. YAML 1.1 reads the key `on` as True; it is put back under "on"."""
-    workflow: dict[Any, Any] = yaml.safe_load(text) or {}
+    """A workflow read with WorkflowLoader, so `on` and an input named `on` stay names. (A YAML 1.1 loader would read
+    them as True; one left so by another loader is put back under "on".)"""
+    workflow: dict[Any, Any] = yaml.load(text, Loader=WorkflowLoader) or {}
     if True in workflow:
         workflow["on"] = workflow.pop(True)
     return workflow
@@ -88,7 +104,8 @@ def command_problems(command: str, workflows: dict[str, str]) -> list[str]:
     - gh other than `gh workflow run <file>`: "only gh workflow run starts the pipeline."
     - a workflow not in `workflows`: "the pipeline has no workflow <file>."
     - one with no workflow_dispatch (dispatch_inputs is None): "<file> cannot be started by hand."
-    - otherwise, each input given with a flag in FIELD_FLAGS (the flag, then key=value) that the workflow does not
+    - otherwise, each input given with a flag in FIELD_FLAGS (the flag, then key=value; a value with no "=" gives no
+      input) that the workflow does not
       have: "<file> has no input <key>.", in the command's order; then each required input it does not give:
       "<file> needs <key>, and the command does not give it.", in the workflow's order.
     az and aws commands are not checked further: the pipeline does not run them. Neither is an input written as
@@ -108,7 +125,11 @@ def command_problems(command: str, workflows: dict[str, str]) -> list[str]:
     inputs = dispatch_inputs(workflows[name])
     if inputs is None:
         return [f"{name} cannot be started by hand."]
-    given = [value.partition("=")[0] for flag, value in zip(words[4:], words[5:], strict=False) if flag in FIELD_FLAGS]
+    given = [
+        value.partition("=")[0]
+        for flag, value in zip(words[4:], words[5:], strict=False)
+        if flag in FIELD_FLAGS and "=" in value
+    ]
     problems = [f"{name} has no input {key}." for key in given if key not in inputs]
     problems += [
         f"{name} needs {key}, and the command does not give it."

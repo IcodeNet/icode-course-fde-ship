@@ -2068,8 +2068,8 @@ PLANTED = [
     (
         "64",
         "three times the average counted as a spike",
-        "    return cost > factor * (",
-        "    return cost >= factor * (",
+        "    return cost * len(previous) > factor * ",
+        "    return cost * len(previous) >= factor * ",
     ),
     (
         "64",
@@ -2184,6 +2184,42 @@ PLANTED = [
         "an address read in the case it is written",
         "    return email.lower().endswith(FIRM) and len(email) > len(FIRM)",
         "    return email.endswith(FIRM) and len(email) > len(FIRM)",
+    ),
+    (
+        "60",
+        "the model's cost divided before it is multiplied",
+        "    return spent * days / covered",
+        "    return spent / covered * days",
+    ),
+    (
+        "64",
+        "the forecast divided before it is multiplied",
+        'sum(so_far, Decimal("0")) * days_in_month / len(so_far)',
+        'sum(so_far, Decimal("0")) / len(so_far) * days_in_month',
+    ),
+    (
+        "64",
+        "the spike's average divided before it is compared",
+        '    return cost * len(previous) > factor * sum(previous, Decimal("0"))',
+        '    return cost > factor * (sum(previous, Decimal("0")) / len(previous))',
+    ),
+    (
+        "64",
+        "a history shorter than the window read from its end",
+        "history[max(0, len(history) - rule.window) :]",
+        "history[len(history) - rule.window :]",
+    ),
+    (
+        "66",
+        "an input named on read as True",
+        "yaml.load(text, Loader=WorkflowLoader)",
+        "yaml.safe_load(text)",
+    ),
+    (
+        "66",
+        "a field with no = counted as an input",
+        ' and "=" in value',
+        "",
     ),
 ]
 

@@ -83,10 +83,11 @@ def resource_cost(type_: str, after: dict[str, Any], prices: dict[str, Any], hou
 
 def model_cost(ledger: dict[str, Any], days: int) -> Decimal:
     """The model's calls for a month of `days`: the ledger's costs added up, divided by the number of days it covers
-    (from `from` to `to`, both included), times `days`. Exact decimals, never rounded."""
+    (from `from` to `to`, both included), times `days`, multiplied before it is divided so that a cost that comes
+    out exact stays exact (0.055 is not 0.054999...). Decimals, never rounded."""
     covered = (date.fromisoformat(ledger["to"]) - date.fromisoformat(ledger["from"])).days + 1
     spent = sum((Decimal(entry["cost"]) for entry in ledger["entries"]), Decimal("0"))
-    return spent / covered * days
+    return spent * days / covered
 
 
 def estimate(

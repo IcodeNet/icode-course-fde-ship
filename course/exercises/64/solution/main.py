@@ -60,18 +60,20 @@ def load(name: str = "months.json") -> dict[str, Any]:
 
 def forecast(so_far: list[Decimal], days_in_month: int) -> Decimal:
     """What the month is on course to cost: the average of the days so far, times the days in the month. A straight
-    line, exact; Decimal("0") when there are no days yet."""
+    line, multiplied before it is divided so that a forecast on the line is exactly on it; Decimal("0") when there are
+    no days yet."""
     if not so_far:
         return Decimal("0")
-    return sum(so_far, Decimal("0")) / len(so_far) * days_in_month
+    return sum(so_far, Decimal("0")) * days_in_month / len(so_far)
 
 
 def is_spike(cost: Decimal, previous: list[Decimal], factor: Decimal) -> bool:
     """True when one day's cost is more than `factor` times the average of `previous`, the days before it (the day
-    itself not among them). False when there are no previous days."""
+    itself not among them), compared without dividing (cost times the number of days against factor times their
+    sum), so an average such as 0.01 / 3 is not rounded first. False when there are no previous days."""
     if not previous:
         return False
-    return cost > factor * (sum(previous, Decimal("0")) / len(previous))
+    return cost * len(previous) > factor * sum(previous, Decimal("0"))
 
 
 def play(month: dict[str, Any], budget: Decimal, rules: tuple[Rule, ...] = RULES) -> list[Fired]:
@@ -86,7 +88,7 @@ def play(month: dict[str, Any], budget: Decimal, rules: tuple[Rule, ...] = RULES
       of the budget and the day before's was not (or there is no day before), so it fires again only after the
       forecast has dipped back to or below its line;
     - a spike rule fires on each day that is_spike says is a spike, against the `window` days before it, taken from
-      "before" as well when the month has not had that many yet."""
+      "before" as well when the month has not had that many yet, or all the days there are when there are fewer."""
     year, number = (int(part) for part in month["month"].split("-"))
     length = calendar.monthrange(year, number)[1]
     history = list(month["before"])
@@ -108,7 +110,7 @@ def play(month: dict[str, Any], budget: Decimal, rules: tuple[Rule, ...] = RULES
                 if now and not above.get(rule.name, False):
                     fired.append(Fired(day, rule.name))
                 above[rule.name] = now
-            elif is_spike(cost, history[len(history) - rule.window :], rule.factor):
+            elif is_spike(cost, history[max(0, len(history) - rule.window) :], rule.factor):
                 fired.append(Fired(day, rule.name))
         history.append(cost)
     return fired

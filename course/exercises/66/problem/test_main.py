@@ -58,6 +58,22 @@ def test_a_deploy_with_every_input_passes():
     assert command_problems(command, WORKFLOWS) == []
 
 
+def test_an_input_named_on_stays_a_name():
+    text = (
+        "on:\n  workflow_dispatch:\n    inputs:\n"
+        "      on:\n        required: true\n      yes:\n        required: false\n"
+    )
+    assert dispatch_inputs(text) == {"on": True, "yes": False}
+    assert command_problems("gh workflow run x.yml -f on=staging", {"x.yml": text}) == []
+
+
+def test_a_field_with_no_value_gives_no_input():
+    assert command_problems("gh workflow run deploy.yml -f environment -f digest", WORKFLOWS) == [
+        "deploy.yml needs environment, and the command does not give it.",
+        "deploy.yml needs digest, and the command does not give it.",
+    ]
+
+
 def test_every_field_flag_counts():
     command = "gh workflow run deploy.yml --raw-field environment=staging -F digest=<digest> --ref main"
     assert command_problems(command, WORKFLOWS) == []
