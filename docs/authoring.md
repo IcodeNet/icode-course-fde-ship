@@ -45,8 +45,13 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `26` | 2.4 | Rolling back |
 | `28` | 2.5 | The eval gate as a job |
 | `29` | 2.6 | Recap: what we learned (Module 2) |
+| `30` | 3.1 | A secret store, read at start-up |
+| `32` | 3.2 | Rotation without downtime |
+| `34` | 3.3 | Nothing secret in a log |
+| `36` | 3.4 | Secret scanning in CI |
+| `39` | 3.5 | Recap: what we learned (Module 3) |
 
-The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25` and `27` leave room for steps added later. [The course plan](course-plan.md) gives the IDs of Modules 3 to 7, which are coming soon; they are reserved here as each module is written.
+The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27`, `31`, `33`, `35`, `37` and `38` leave room for steps added later. [The course plan](course-plan.md) gives the IDs of Modules 4 to 7, which are coming soon; they are reserved here as each module is written.
 
 ## Plan the course
 

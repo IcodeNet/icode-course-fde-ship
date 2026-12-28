@@ -1,0 +1,7 @@
+#!/bin/sh
+# Invented: the firm's pre-commit hook for acme-law/intake (step 3.4). git runs it before each commit, and a
+# non-zero exit stops the commit. It is kept in .githooks/ in the repository, and each engineer turns it on once
+# with: git config core.hooksPath .githooks
+# It scans the files staged for this commit with step 0.2's scan. `git commit --no-verify` skips it, which is why the
+# secret-scan job in CI scans every commit again.
+exec python scan_staged.py

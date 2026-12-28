@@ -1,0 +1,29 @@
+{
+  "_about": "Invented: a pull request to acme-law/intake as the secret-scan job sees it: the base and head commits, what git rev-list --reverse base..head printed, and each commit's added or changed files with their whole text (null for a deleted file). Every SHA, key and password is made up.",
+  "base": "0a1b0a1b0a1b0a1b0a1b0a1b0a1b0a1b0a1b0a1b",
+  "head": "3c5d3c5d3c5d3c5d3c5d3c5d3c5d3c5d3c5d3c5d",
+  "rev_list": "1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3a\n2b4c2b4c2b4c2b4c2b4c2b4c2b4c2b4c2b4c2b4c\n3c5d3c5d3c5d3c5d3c5d3c5d3c5d3c5d3c5d3c5d\n",
+  "commits": [
+    {
+      "sha": "1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3a",
+      "files": {
+        "tests/test_settings.py": "MODEL_API_KEY = \"sk-test-0000\"\n",
+        "intake/settings.py": "import os\n\nMODEL_API_KEY = os.environ[\"MODEL_API_KEY\"]\n"
+      }
+    },
+    {
+      "sha": "2b4c2b4c2b4c2b4c2b4c2b4c2b4c2b4c2b4c2b4c",
+      "files": {
+        "intake/config.yaml": "model_api_key: acme-pilot-not-a-real-key\nlog_level: info\n",
+        ".env": "DATABASE_URL=postgresql://intake:acme-demo-not-a-real-password@db.acme-law.example/intake\n"
+      }
+    },
+    {
+      "sha": "3c5d3c5d3c5d3c5d3c5d3c5d3c5d3c5d3c5d3c5d",
+      "files": {
+        "intake/config.yaml": "model_api_key: ${MODEL_API_KEY}\nlog_level: info\n",
+        ".env": null
+      }
+    }
+  ]
+}
