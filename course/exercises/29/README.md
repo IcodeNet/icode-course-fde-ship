@@ -86,4 +86,4 @@ explanation: >-
 - [Expressions: status check functions](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions)
 - [Course 1's step 6.8](https://github.com/IcodeNet/icode-course-fde-python/blob/main/course/exercises/67/README.md), the first CI workflow, and [course 5's step 3.4](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/course/exercises/36/README.md), the gate in GitHub Actions
 
-**Next:** Module 3, coming soon ([course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md)), keeps the service's own secrets, the model key and the database password, in a secret store, rotates them without downtime, and keeps them out of every log.
+**Next:** Module 3 keeps the service's own secrets, the model key and the database password, in a secret store, rotates them without downtime, and keeps them out of every log.
