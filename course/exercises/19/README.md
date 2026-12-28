@@ -81,8 +81,8 @@ explanation: >-
 
 - [Multi-stage builds](https://docs.docker.com/build/building/multi-stage/) and [docker image inspect](https://docs.docker.com/reference/cli/docker/image/inspect/)
 - [pip's secure installs](https://pip.pypa.io/en/stable/topics/secure-installs/), installing with hashes
-- [pydantic-settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/) and [the twelve-factor app on configuration](https://12factor.net/config)
-- [Health probes in Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/health-probes) and [Kubernetes' liveness, readiness and startup probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)
+- [pydantic-settings](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/) and [the twelve-factor app on configuration](https://12factor.net/config)
+- [Health probes in Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/health-probes) and [Kubernetes' liveness, readiness and startup probes](https://kubernetes.io/docs/concepts/workloads/pods/probes/)
 - [Trivy](https://trivy.dev/), [CycloneDX](https://cyclonedx.org/) and [the SPDX licence list](https://spdx.org/licenses/)
 - [The Compose file reference](https://docs.docker.com/reference/compose-file/) and [LocalStack](https://docs.localstack.cloud/)
 - [Course 1, Module 5: Serving it](https://github.com/IcodeNet/icode-course-fde-python/blob/main/course/exercises/50/README.md), the FastAPI service this module ships
