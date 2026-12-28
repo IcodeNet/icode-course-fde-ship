@@ -61,7 +61,7 @@ def ports(rule: dict[str, Any]) -> range:
     """The ports a TCP or every-protocol security group rule opens; ingress_problems never asks it about another
     protocol, whose `from_port` and `to_port` may be missing or mean something else (ICMP's message type and code).
     `ip_protocol` "-1" means every protocol, so every port, 0 to LAST_PORT; otherwise `from_port` to `to_port`, both
-    included."""
+    included. A TCP rule with no ports is not handled: AWS requires both for TCP, so a real plan never has one."""
     raise NotImplementedError("Not implemented: ports")
 
 
@@ -80,7 +80,8 @@ def ingress_problems(plan: dict[str, Any]) -> list[str]:
     - a protocol (`ip_protocol`, in any case) other than "-1" (every protocol) and TCP ("tcp" or its number, "6"),
       whose ports are not read (UDP on 443 is not HTTPS, ICMP's ports are a message type and code, and a protocol
       such as GRE, "47", has none): "<address> lets in <protocol> from <who>; let in TCP on port 443 only.", where
-      <protocol> is in lower case and <who> is way_in's name.
+      <who> is way_in's name and <protocol> is the protocol in lower case ("udp"), "protocol <number>" for one
+      written as a number ("protocol 47"), or "no protocol" when the rule has none.
     - ports (the ports function) other than SERVICE_PORT alone: "<address> opens <what> to <who>; open port 443
       only.", where <what> is "every port" for all of them, "port N" for one, or "ports N to M".
     A rule from another security group (`referenced_security_group_id`) or a prefix list has no range here, and is
