@@ -131,15 +131,15 @@ async function learnerJourney(root) {
   await replaceWorkspace(root, id); // start from the authored starter
   const starter = await readProjectFile(root, id, entry);
   assert.equal(starter, await readProjectFile(root, id, entry, "problem"), "playground must start as the authored starter");
-  assert.equal((await testLab(root, id, { signal: stop.signal })).passed, false, "fresh playground must fail");
+  assert.equal((await testLab(root, id, { signal: stop.signal })).status, "failed", "fresh playground must fail its tests (not run out of time or stop early)");
   const solution = await readProjectFile(root, id, entry, "solution");
   await writeProjectFile(root, id, entry, solution);
-  assert.equal((await testLab(root, id, { signal: stop.signal })).passed, true, "learner edit must pass");
+  assert.equal((await testLab(root, id, { signal: stop.signal })).status, "passed", "learner edit must pass its tests");
   const reset = await replaceWorkspace(root, id);
   assert.equal(await readProjectFile(root, id, entry), starter, "reset must restore the starter");
-  assert.equal((await testLab(root, id, { signal: stop.signal })).passed, false, "reset playground must fail again");
+  assert.equal((await testLab(root, id, { signal: stop.signal })).status, "failed", "reset playground must fail its tests again (not run out of time or stop early)");
   await replaceWorkspace(root, id, { backup: reset.backup.split(/[\\/]/).at(-1) });
-  assert.equal((await testLab(root, id, { signal: stop.signal })).passed, true, "restoring the backup must bring back learner work");
+  assert.equal((await testLab(root, id, { signal: stop.signal })).status, "passed", "restoring the backup must bring back learner work that passes its tests");
   await updateProgress(root, id, true);
   assert.ok((await readProgress(root)).completed.includes(id), "progress must persist");
   // With one step there is nothing to switch to; with more, the playground persists across a switch.
