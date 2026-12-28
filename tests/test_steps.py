@@ -93,6 +93,11 @@ LEARNER_FUNCTIONS = {
     "32": ["start_rotation", "finish_rotation", "revoke_refusal"],
     "34": ["uk_phone", "phones", "redact", "scrub"],
     "36": ["commits_in", "scan_commits", "allowlist_problems", "gate"],
+    "40": ["find_key", "signing_key", "check_token", "bearer_token", "challenge"],
+    "42": ["roles", "allowed", "decision", "table_problems"],
+    "44": ["pkce_pair", "start_sign_in", "finish_sign_in", "session_cookie"],
+    "46": ["token_request", "service_token", "cms_headers"],
+    "48": ["entry_hash", "record", "verify"],
 }
 
 

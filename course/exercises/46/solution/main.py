@@ -81,9 +81,9 @@ def cms_headers(incoming: dict[str, str], token: str) -> dict[str, str]:
     "Bearer <token>", the service's own token. The person's Authorization and Cookie, and every other header, stay
     behind: the other system did not issue them and must not trust them.
     """
-    headers = {name.lower(): value for name, value in incoming.items() if name.lower() in FORWARDED}
-    headers["authorization"] = f"Bearer {token}"
-    return headers
+    headers = {name.lower(): value for name, value in incoming.items()}
+    kept = {name: value for name, value in headers.items() if name in FORWARDED}
+    return {**kept, "authorization": f"Bearer {token}"}
 
 
 def demo() -> None:

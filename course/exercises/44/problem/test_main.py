@@ -176,6 +176,4 @@ def test_an_id_token_for_another_sign_in_is_refused():
 
 
 def test_the_session_cookie_is_secure_http_only_and_same_site():
-    assert session_cookie("abc") == (
-        "__Host-intake-session=abc; Path=/; Max-Age=28800; Secure; HttpOnly; SameSite=Lax"
-    )
+    assert session_cookie("abc") == ("__Host-intake-session=abc; Path=/; Max-Age=28800; Secure; HttpOnly; SameSite=Lax")

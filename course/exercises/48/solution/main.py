@@ -122,9 +122,7 @@ def verify(log: list[Entry], anchor: str | None = None) -> list[str]:
             problems.append(f"Entry {number} was changed after it was written.")
         expected = entry.hash
     if anchor is not None and expected != anchor:
-        problems.append(
-            "The log does not end at its anchor: entries were removed from the end, or added after it."
-        )
+        problems.append("The log does not end at its anchor: entries were removed from the end, or added after it.")
     return problems
 
 

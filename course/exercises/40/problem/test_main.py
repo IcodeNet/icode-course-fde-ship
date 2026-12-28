@@ -233,7 +233,11 @@ def test_a_token_signed_with_the_public_key_as_a_shared_secret_is_refused():
 
 
 def test_a_token_that_expired_moments_ago_is_still_fine_for_clock_drift():
-    assert check_token(token(exp=int(time.time()) - 10), Provider("2027-01").cache())["sub"] == "intake-officer-1"
+    try:
+        claims = check_token(token(exp=int(time.time()) - 10), Provider("2027-01").cache())
+    except TokenError:
+        pytest.fail("a token 10 seconds past its expiry is refused: no allowance for clock drift")
+    assert claims["sub"] == "intake-officer-1"
 
 
 def test_the_reason_names_the_error_never_the_token():

@@ -61,7 +61,12 @@ def test_each_entry_is_chained_to_the_one_before():
 
 def test_an_entry_records_who_what_and_when_by_the_enquirys_number():
     entry = morning()[2]
-    assert (entry.who, entry.action, entry.enquiry, entry.fields) == ("fee-earner-7", "change", "E-1001", ("matter", "text"))
+    assert (entry.who, entry.action, entry.enquiry, entry.fields) == (
+        "fee-earner-7",
+        "change",
+        "E-1001",
+        ("matter", "text"),
+    )
     assert entry.at == NINE + timedelta(minutes=25)
 
 
