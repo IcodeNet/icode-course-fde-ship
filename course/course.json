@@ -279,6 +279,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-06-cost-handover",
+      "title": "Module 6 · Cost alerts and handover",
+      "exercises": [
+        {
+          "id": "estimate",
+          "title": "What it will cost",
+          "steps": [
+            "60"
+          ]
+        },
+        {
+          "id": "budgets",
+          "title": "Budgets and alerts as code",
+          "steps": [
+            "62"
+          ]
+        },
+        {
+          "id": "alert-rules",
+          "title": "Alert rules you have tested",
+          "steps": [
+            "64"
+          ]
+        },
+        {
+          "id": "runbook",
+          "title": "The runbook",
+          "steps": [
+            "66"
+          ]
+        },
+        {
+          "id": "restore-handover",
+          "title": "A restore drill and the handover",
+          "steps": [
+            "68"
+          ]
+        },
+        {
+          "id": "module-06-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "69"
+          ]
+        }
+      ]
     }
   ]
 }

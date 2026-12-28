@@ -1,0 +1,21 @@
+{
+  "_about": "Invented: the pilot's one restore, done by the engineer into the live database. Times are in UTC.",
+  "live": "acme-law-intake",
+  "restored": "acme-law-intake",
+  "failure_at": "2026-11-04T14:00:00+00:00",
+  "restore_point": "2026-11-03T23:00:00+00:00",
+  "requested_at": "2026-11-04T15:10:00+00:00",
+  "available_at": "2026-11-04T16:05:00+00:00",
+  "checked_at": "2026-11-04T17:40:00+00:00",
+  "rows": {
+    "backup": {
+      "enquiries": 1311,
+      "decisions": 1207,
+      "audit_entries": 15890
+    },
+    "restored": {
+      "enquiries": 1311,
+      "decisions": 1207
+    }
+  }
+}

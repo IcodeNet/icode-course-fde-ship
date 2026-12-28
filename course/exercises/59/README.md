@@ -86,4 +86,4 @@ explanation: >-
 - [AWS KMS keys](https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html) and [ICO: storage limitation](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/data-protection-principles/a-guide-to-the-data-protection-principles/storage-limitation/)
 - [Azure AI Search for Apps and Agents](https://github.com/IcodeNet/senior-ai-engineer-labs), cloud design on Azure in more depth, and [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data), course 6, whose data the same retention rules cover
 
-**Next:** Module 6, coming soon ([course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md)), makes sure the bill and the running of the service are the customer's: an estimate, budgets and alerts as code, tested alert rules, a runbook and a restore drill.
+**Next:** [Module 6](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/course/exercises/60/README.md) makes sure the bill and the running of the service are the customer's: an estimate, budgets and alerts as code, tested alert rules, a runbook and a restore drill.

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "A restore drill and the handover",
+  "description": "A recorded restore drill into a new database, timed from the failure until the service was checked against the firm's recovery time objective (2 hours) and recovery point objective (15 minutes), and counted table by table; then the handover: every account, key and alert owned by the firm, and every runbook entry run by someone there.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement drill_problems, is_firms and handover_problems in main.py, then run the tests."
+}

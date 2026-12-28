@@ -103,6 +103,11 @@ LEARNER_FUNCTIONS = {
     "54": ["ports", "way_in", "ingress_problems", "exposure_problems"],
     "56": ["allow_list_problems", "egress_problems", "call_problems"],
     "58": ["key_of", "encryption_problems", "deletion_date", "due_for_deletion"],
+    "60": ["hours_in", "resource_cost", "model_cost", "estimate"],
+    "62": ["alerts", "alert_problems", "budget_problems"],
+    "64": ["forecast", "is_spike", "play", "scenario_problems"],
+    "66": ["dispatch_inputs", "command_problems", "runbook_problems"],
+    "68": ["drill_problems", "is_firms", "handover_problems"],
 }
 
 

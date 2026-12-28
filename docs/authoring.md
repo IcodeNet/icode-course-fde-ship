@@ -56,8 +56,20 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `46` | 4.4 | One service calling another |
 | `48` | 4.5 | An audit log nobody can quietly change |
 | `49` | 4.6 | Recap: what we learned (Module 4) |
+| `50` | 5.1 | Reading a Terraform plan |
+| `52` | 5.2 | Keeping data in the UK |
+| `54` | 5.3 | A private network |
+| `56` | 5.4 | What the service may reach |
+| `58` | 5.5 | Encryption and keeping data only as long as needed |
+| `59` | 5.6 | Recap: what we learned (Module 5) |
+| `60` | 6.1 | What it will cost |
+| `62` | 6.2 | Budgets and alerts as code |
+| `64` | 6.3 | Alert rules you have tested |
+| `66` | 6.4 | The runbook |
+| `68` | 6.5 | A restore drill and the handover |
+| `69` | 6.6 | Recap: what we learned (Module 6) |
 
-The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27`, `31`, `33`, `35`, `37`, `38`, `41`, `43`, `45` and `47` leave room for steps added later. [The course plan](course-plan.md) gives the IDs of Modules 5 to 7, which are coming soon; they are reserved here as each module is written.
+The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27`, `31`, `33`, `35`, `37`, `38`, `41`, `43`, `45`, `47`, `51`, `53`, `55`, `57`, `61`, `63`, `65` and `67` leave room for steps added later. [The course plan](course-plan.md) gives the IDs of Module 7, which is coming soon; they are reserved here when it is written.
 
 ## Plan the course
 

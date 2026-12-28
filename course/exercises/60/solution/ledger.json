@@ -1,0 +1,56 @@
+{
+  "_about": "Invented: a week of the intake service's model calls in staging, as course 2's cost ledger writes them (one line per call, cost in pounds), summed by day. The prices behind each cost are invented too.",
+  "from": "2027-01-18",
+  "to": "2027-01-24",
+  "entries": [
+    {
+      "day": "2027-01-18",
+      "provider": "azure-openai",
+      "model": "acme-law-intake",
+      "calls": 212,
+      "cost": "1.9080"
+    },
+    {
+      "day": "2027-01-19",
+      "provider": "azure-openai",
+      "model": "acme-law-intake",
+      "calls": 236,
+      "cost": "2.1240"
+    },
+    {
+      "day": "2027-01-20",
+      "provider": "azure-openai",
+      "model": "acme-law-intake",
+      "calls": 198,
+      "cost": "1.7820"
+    },
+    {
+      "day": "2027-01-21",
+      "provider": "azure-openai",
+      "model": "acme-law-intake",
+      "calls": 251,
+      "cost": "2.2590"
+    },
+    {
+      "day": "2027-01-22",
+      "provider": "azure-openai",
+      "model": "acme-law-intake",
+      "calls": 240,
+      "cost": "2.1600"
+    },
+    {
+      "day": "2027-01-23",
+      "provider": "azure-openai",
+      "model": "acme-law-intake",
+      "calls": 31,
+      "cost": "0.2790"
+    },
+    {
+      "day": "2027-01-24",
+      "provider": "azure-openai",
+      "model": "acme-law-intake",
+      "calls": 12,
+      "cost": "0.1080"
+    }
+  ]
+}

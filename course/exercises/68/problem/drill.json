@@ -1,0 +1,22 @@
+{
+  "_about": "Invented: the log of the firm's restore drill on Wednesday 10 February 2027, written by the person who ran it. Times are in UTC.",
+  "live": "acme-law-intake",
+  "restored": "acme-law-intake-drill-20270210",
+  "failure_at": "2027-02-10T10:00:00+00:00",
+  "restore_point": "2027-02-10T09:55:00+00:00",
+  "requested_at": "2027-02-10T10:06:00+00:00",
+  "available_at": "2027-02-10T10:48:00+00:00",
+  "checked_at": "2027-02-10T11:21:00+00:00",
+  "rows": {
+    "backup": {
+      "enquiries": 1834,
+      "decisions": 1702,
+      "audit_entries": 22410
+    },
+    "restored": {
+      "enquiries": 1834,
+      "decisions": 1702,
+      "audit_entries": 22410
+    }
+  }
+}

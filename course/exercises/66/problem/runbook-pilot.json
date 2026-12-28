@@ -1,0 +1,29 @@
+{
+  "_about": "Invented: the pilot's runbook, written by the engineer from memory. Hosts end in .example, which never resolves.",
+  "entries": [
+    {
+      "task": "deploy",
+      "command": "gh workflow run hotfix.yml -f digest=<digest>",
+      "who": [
+        "engineer"
+      ],
+      "check": "curl --fail --silent https://intake.acme-law.example/readyz"
+    },
+    {
+      "task": "roll back",
+      "command": "gh workflow run rollback.yml -f environment=production -f digest=<last-good-digest>",
+      "who": [
+        "it-provider"
+      ],
+      "check": ""
+    },
+    {
+      "task": "restore a backup",
+      "command": "psql -h db.acme-law.example -f backup.sql",
+      "who": [
+        "it-provider"
+      ],
+      "check": "check the app"
+    }
+  ]
+}
