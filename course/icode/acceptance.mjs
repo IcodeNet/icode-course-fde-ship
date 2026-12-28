@@ -108,7 +108,7 @@ for (const step of steps) {
   for (const variant of ["problem", "solution"]) {
     const workspace = await executionWorkspace(scratch, step.id, variant);
     try {
-      const result = await testLab(scratch, step.id, { workspaceRoot: workspace.path, timeoutMs: 60000, signal: stop.signal });
+      const result = await testLab(scratch, step.id, { workspaceRoot: workspace.path, signal: stop.signal });
       const expected = variant === "solution" ? "passed" : "failed";
       const tests = result.output.replace(/\x1b\[[0-9;]*m/g, "").match(/^\d+ (?:passed|failed)[^\n]*|^=+ .*\d+ (?:passed|failed).*$/m);
       results.push({ id: step.id, variant, status: result.status, exitCode: result.exitCode, tests: tests?.[0]?.trim() });
@@ -131,15 +131,15 @@ async function learnerJourney(root) {
   await replaceWorkspace(root, id); // start from the authored starter
   const starter = await readProjectFile(root, id, entry);
   assert.equal(starter, await readProjectFile(root, id, entry, "problem"), "playground must start as the authored starter");
-  assert.equal((await testLab(root, id, { timeoutMs: 60000, signal: stop.signal })).passed, false, "fresh playground must fail");
+  assert.equal((await testLab(root, id, { signal: stop.signal })).passed, false, "fresh playground must fail");
   const solution = await readProjectFile(root, id, entry, "solution");
   await writeProjectFile(root, id, entry, solution);
-  assert.equal((await testLab(root, id, { timeoutMs: 60000, signal: stop.signal })).passed, true, "learner edit must pass");
+  assert.equal((await testLab(root, id, { signal: stop.signal })).passed, true, "learner edit must pass");
   const reset = await replaceWorkspace(root, id);
   assert.equal(await readProjectFile(root, id, entry), starter, "reset must restore the starter");
-  assert.equal((await testLab(root, id, { timeoutMs: 60000, signal: stop.signal })).passed, false, "reset playground must fail again");
+  assert.equal((await testLab(root, id, { signal: stop.signal })).passed, false, "reset playground must fail again");
   await replaceWorkspace(root, id, { backup: reset.backup.split(/[\\/]/).at(-1) });
-  assert.equal((await testLab(root, id, { timeoutMs: 60000, signal: stop.signal })).passed, true, "restoring the backup must bring back learner work");
+  assert.equal((await testLab(root, id, { signal: stop.signal })).passed, true, "restoring the backup must bring back learner work");
   await updateProgress(root, id, true);
   assert.ok((await readProgress(root)).completed.includes(id), "progress must persist");
   // With one step there is nothing to switch to; with more, the playground persists across a switch.
