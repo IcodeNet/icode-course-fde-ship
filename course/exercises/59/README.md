@@ -19,19 +19,19 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 5.2 · Keeping data in the UK
 
 - **The problem.** A region is easy to check on the database and easy to miss on its backup copy, a table's replica or the model.
-- **Our approach.** Every resource's region or location checked against `uksouth`, `ukwest` and `eu-west-2`, with each copy as a region of its own (replicated backups, replicas, a geo-redundant storage account's pair), a model deployment refused when its type lets prompts be processed abroad, a resource with no region refused, and each global service named until a person records a decision.
+- **Our approach.** Every resource's region or location checked against `uksouth`, `ukwest` and `eu-west-2`, with each copy as a region of its own (replicated backups, replicas, a geo-redundant storage account's pair), a model deployment refused unless its type is one of the two that keep processing in the Azure geography (`Standard` and `ProvisionedManaged`), a resource with no region refused, and each global service named until a person records a decision.
 - **In production?** Yes, and on Azure often enforced as well by an Azure Policy that allows only UK locations, and on AWS by a service control policy that denies other regions, so the check and the account agree.
 
 ### 5.3 · A private network
 
 - **The problem.** The pilot's database had a public address, and its rules let in every address, IPv6 included, every port from one office and SSH from one engineer's home.
-- **Our approach.** No public address or internet gateway; inbound rules only from inside the firm's offices or VPN, by subnet, on port 443 only, with `-1` read as every port; and the document store blocked from public access and limited by its bucket policy to the firm's VPC endpoint.
+- **Our approach.** No public address or internet gateway; inbound rules only from inside the firm's offices or VPN, by subnet, TCP on port 443 only, with `-1` read as every port and any other protocol (UDP, ICMP, GRE) refused; and the document store blocked from public access and limited by its bucket policy to the firm's VPC endpoint.
 - **In production?** Yes, with the same rules in the account's guardrails, and a regular review of the security groups against the plan, so a rule added by hand is found.
 
 ### 5.4 · What the service may reach
 
 - **The problem.** A library in the pilot sent usage events to its maker, and its model client could reach any endpoint in any region.
-- **Our approach.** An allow-list of three hosts by full name; the firewall's domain list an allow-list, checked by HTTPS server name, with no wildcard; outbound rules on HTTPS only; and the service's own recorded calls checked against the same list, whole names only.
+- **Our approach.** An allow-list of three hosts by full name; the firewall's domain list an allow-list, checked by HTTPS server name, with no wildcard; outbound rules on TCP port 443 (HTTPS) only; and the service's own recorded calls checked against the same list, whole names only.
 - **In production?** Yes, with the firewall's logs as well as the service's, and an alert on any blocked call, which is how a new dependency that phones home is found.
 
 ### 5.5 · Encryption and keeping data only as long as needed

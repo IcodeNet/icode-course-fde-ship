@@ -55,12 +55,35 @@ def test_no_region_gives_none():
 # model_problem: where the model processes prompts.
 
 
-@pytest.mark.parametrize("sku", ["GlobalStandard", "GlobalProvisionedManaged", "GlobalBatch", "DataZoneStandard"])
+@pytest.mark.parametrize(
+    "sku", ["GlobalStandard", "GlobalProvisionedManaged", "GlobalBatch", "DataZoneStandard", "DataZoneBatch"]
+)
 def test_a_global_or_data_zone_deployment_may_process_prompts_outside_the_uk(sku):
     found = model_problem("azurerm_cognitive_deployment.extraction", {"sku": [{"name": sku, "capacity": 10}]})
     assert found == (
         f"azurerm_cognitive_deployment.extraction is a {sku} deployment, so prompts may be processed outside the UK; "
         "use Standard."
+    )
+
+
+@pytest.mark.parametrize(
+    "sku", ["Developer", "DeveloperTier", "StandardPreview", "standard", "SomeTypeMicrosoftAddsLater"]
+)
+def test_a_developer_or_unknown_deployment_type_is_refused(sku):
+    # Microsoft's Developer type processes prompts in any Azure region, with no data-residency guarantee. Only the
+    # two types that stay in the geography pass, so a type added later is refused, not passed.
+    found = model_problem("azurerm_cognitive_deployment.extraction", {"sku": [{"name": sku}]})
+    assert found == (
+        f"azurerm_cognitive_deployment.extraction is a {sku} deployment, so prompts may be processed outside the UK; "
+        "use Standard."
+    )
+
+
+@pytest.mark.parametrize("after", [{}, {"sku": []}, {"sku": [{}]}, {"sku": [{"name": None}]}, {"sku": [{"name": ""}]}])
+def test_a_deployment_with_no_type_is_refused(after):
+    assert model_problem("azurerm_cognitive_deployment.extraction", after) == (
+        "azurerm_cognitive_deployment.extraction has no deployment type (sku), so where prompts are processed is "
+        "unknown; use Standard."
     )
 
 

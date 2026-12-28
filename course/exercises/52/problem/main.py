@@ -26,9 +26,10 @@ GLOBAL_TYPES = frozenset(
 # A model deployment lives in its account (cognitive_account_id), which has the location; the deployment's SKU says
 # where prompts are processed.
 MODEL_DEPLOYMENTS = frozenset({"azurerm_cognitive_deployment"})
-# SKU names whose prompts may be processed outside the account's own geography: anywhere (Global...) or anywhere in
-# a data zone such as the EU (DataZone...).
-OFFSHORE_SKUS = ("Global", "DataZone")
+# The only SKU names whose prompts Microsoft processes within the account's own Azure geography: Standard and
+# Regional Provisioned. Every other type is refused: one that may process prompts anywhere (Global...), anywhere in a
+# data zone such as the EU (DataZone...) or in any Azure region (Developer), and any type Microsoft adds later.
+IN_GEOGRAPHY = frozenset({"Standard", "ProvisionedManaged"})
 
 
 def load(name: str) -> dict[str, Any]:
@@ -54,8 +55,9 @@ def resource_regions(after: dict[str, Any], type_: str) -> list[str]:
 
 def model_problem(address: str, after: dict[str, Any]) -> str | None:
     """Why a model deployment may process prompts outside the UK, or None. Its SKU is the first `sku` block's
-    `name`; one that starts with an OFFSHORE_SKUS prefix gives: "<address> is a <sku> deployment, so prompts may be
-    processed outside the UK; use Standard." """
+    `name`, compared whole and as written. A deployment with no SKU name gives: "<address> has no deployment type
+    (sku), so where prompts are processed is unknown; use Standard." One whose SKU is not in IN_GEOGRAPHY gives:
+    "<address> is a <sku> deployment, so prompts may be processed outside the UK; use Standard." """
     raise NotImplementedError("Not implemented: model_problem")
 
 

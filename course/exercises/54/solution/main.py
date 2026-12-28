@@ -58,8 +58,10 @@ def in_plan(plan: dict[str, Any], *types: str) -> list[tuple[str, str, dict[str,
 
 
 def ports(rule: dict[str, Any]) -> range:
-    """The ports a security group rule opens. `ip_protocol` "-1" means every protocol, so every port, 0 to
-    LAST_PORT; otherwise `from_port` to `to_port`, both included."""
+    """The ports a TCP or every-protocol security group rule opens; ingress_problems never asks it about another
+    protocol, whose `from_port` and `to_port` may be missing or mean something else (ICMP's message type and code).
+    `ip_protocol` "-1" means every protocol, so every port, 0 to LAST_PORT; otherwise `from_port` to `to_port`, both
+    included."""
     if str(rule.get("ip_protocol")) == "-1":
         return range(0, LAST_PORT + 1)
     return range(int(rule["from_port"]), int(rule["to_port"]) + 1)
@@ -82,8 +84,12 @@ def ingress_problems(plan: dict[str, Any]) -> list[str]:
     - a range of every address (a prefix length of 0, 0.0.0.0/0 or ::/0): "<address> lets in every address
       (<cidr>)."
     - a range not inside WAY_IN (way_in): "<address> lets in <cidr>, which is not the firm's offices or its VPN."
-    - ports other than SERVICE_PORT alone: "<address> opens <what> to <who>; open port 443 only.", where <what> is
-      "every port" for all of them, "port N" for one, or "ports N to M", and <who> is way_in's name.
+    - a protocol (`ip_protocol`, in any case) other than "-1" (every protocol) and TCP ("tcp" or its number, "6"),
+      whose ports are not read (UDP on 443 is not HTTPS, ICMP's ports are a message type and code, and a protocol
+      such as GRE, "47", has none): "<address> lets in <protocol> from <who>; let in TCP on port 443 only.", where
+      <protocol> is in lower case and <who> is way_in's name.
+    - ports (the ports function) other than SERVICE_PORT alone: "<address> opens <what> to <who>; open port 443
+      only.", where <what> is "every port" for all of them, "port N" for one, or "ports N to M".
     A rule from another security group (`referenced_security_group_id`) or a prefix list has no range here, and is
     not checked: it lets in only what is already inside the firm's network."""
     problems = []
@@ -97,6 +103,10 @@ def ingress_problems(plan: dict[str, Any]) -> list[str]:
         who = way_in(cidr)
         if who is None:
             problems.append(f"{address} lets in {cidr}, which is not the firm's offices or its VPN.")
+            continue
+        protocol = str(rule.get("ip_protocol")).lower()
+        if protocol not in ("-1", "tcp", "6"):
+            problems.append(f"{address} lets in {protocol} from {who}; let in TCP on port 443 only.")
             continue
         opened = ports(rule)
         if opened != range(SERVICE_PORT, SERVICE_PORT + 1):

@@ -146,6 +146,36 @@ def test_a_range_that_includes_443_is_still_more_than_443():
     ]
 
 
+def test_tcp_on_443_passes_however_the_protocol_is_written():
+    found = ingress_problems(plan(rule("https", "10.8.0.0/16"), rule("upper", proto="TCP", cidr="198.51.100.0/27")))
+    assert found == []
+    assert ingress_problems(plan(rule("number", "203.0.113.16/28", proto="6"))) == []
+
+
+def test_udp_on_443_is_not_https():
+    found = ingress_problems(
+        plan(rule("quic", "198.51.100.0/27", proto="udp"), rule("quic_upper", "10.8.0.0/16", proto="UDP"))
+    )
+    assert found == [
+        "aws_vpc_security_group_ingress_rule.quic lets in udp from the Leicester office; let in TCP on port 443 only.",
+        "aws_vpc_security_group_ingress_rule.quic_upper lets in udp from the firm's VPN; let in TCP on port 443 only.",
+    ]
+
+
+def test_a_protocol_with_no_ports_or_other_numbers_is_named_without_reading_them():
+    # GRE (47) has no ports at all; ICMP's from_port 8 and to_port 0 are an echo request's type and code, not ports.
+    found = ingress_problems(
+        plan(
+            rule("gre", "198.51.100.0/27", frm=None, to=None, proto="47"),
+            rule("ping", "198.51.100.0/27", frm=8, to=0, proto="icmp"),
+        )
+    )
+    assert found == [
+        "aws_vpc_security_group_ingress_rule.gre lets in 47 from the Leicester office; let in TCP on port 443 only.",
+        "aws_vpc_security_group_ingress_rule.ping lets in icmp from the Leicester office; let in TCP on port 443 only.",
+    ]
+
+
 def test_a_rule_from_another_security_group_is_not_an_address_range():
     found = ingress_problems(plan(rule("db", frm=5432, to=5432, referenced_security_group_id="sg-0aa11bb22cc33dd44")))
     assert found == []

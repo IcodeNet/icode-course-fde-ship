@@ -1630,14 +1630,26 @@ PLANTED = [
     (
         "52",
         "a global or data zone deployment of the model passes",
-        "    if sku.startswith(OFFSHORE_SKUS):",
+        "    if sku not in IN_GEOGRAPHY:",
         "    if False:",
     ),
     (
         "52",
-        "a data zone deployment of the model passes",
-        'OFFSHORE_SKUS = ("Global", "DataZone")',
-        'OFFSHORE_SKUS = ("Global",)',
+        "a block-list of Global and DataZone lets a Developer deployment pass",
+        "    if sku not in IN_GEOGRAPHY:",
+        '    if sku.startswith(("Global", "DataZone")):',
+    ),
+    (
+        "52",
+        "a deployment type matched by its start",
+        "    if sku not in IN_GEOGRAPHY:",
+        "    if not sku.startswith(tuple(IN_GEOGRAPHY)):",
+    ),
+    (
+        "52",
+        "a deployment with no type read as a type",
+        '    if not sku:\n        return f"{address} has no deployment type (sku), so where prompts are processed is unknown; use Standard."\n',
+        "",
     ),
     (
         "52",
@@ -1696,14 +1708,50 @@ PLANTED = [
     (
         "50",
         "a restore read as an empty replace",
-        '        elif what == "replace" and [RESTORE] in (change["change"].get("replace_paths") or []):',
+        '        elif what == "replace" and any(path[:1] == [RESTORE] for path in change["change"].get("replace_paths") or []):',
         "        elif False:",
+    ),
+    (
+        "50",
+        "a change inside a restore block read as an empty replace",
+        "any(path[:1] == [RESTORE] for path in ",
+        "[RESTORE] in (",
+    ),
+    (
+        "50",
+        "a data source read as a database that can be destroyed",
+        '        if change.get("mode") != "managed" or change.get("type") not in DATABASES:',
+        '        if change.get("type") not in DATABASES:',
     ),
     (
         "52",
         "a table with replicas but no region of its own passes",
         '            if not (after.get("region") or after.get("location")):',
         "            if not regions:",
+    ),
+    (
+        "54",
+        "UDP on 443 let in as HTTPS",
+        '        if protocol not in ("-1", "tcp", "6"):',
+        '        if protocol not in ("-1", "tcp", "udp", "6"):',
+    ),
+    (
+        "54",
+        "an inbound rule's protocol read in the case it is written",
+        '        protocol = str(rule.get("ip_protocol")).lower()',
+        '        protocol = str(rule.get("ip_protocol"))',
+    ),
+    (
+        "56",
+        "a TCP range that includes 443 passes as 443",
+        "            if low == high == HTTPS_PORT:",
+        "            if low <= HTTPS_PORT <= high:",
+    ),
+    (
+        "56",
+        "an outbound rule's protocol read in the case it is written",
+        '        protocol = str(rule.get("ip_protocol")).lower()',
+        '        protocol = str(rule.get("ip_protocol"))',
     ),
     (
         "54",

@@ -101,6 +101,33 @@ def test_the_restore_plan_replaces_the_database_and_says_why():
     ]
 
 
+def test_a_change_inside_a_restore_block_is_a_restore_too():
+    # Changing the time inside an existing restore block writes a path into the block: the plan's afternoon again.
+    found = destroy_problems(
+        plan(
+            resource(
+                "aws_db_instance.intake",
+                ["delete", "create"],
+                replace_paths=[["tags", "owner"], ["restore_to_point_in_time", 0, "restore_time"]],
+            )
+        )
+    )
+    assert found == [
+        "aws_db_instance.intake would be destroyed and replaced by a new database restored from its backups, losing "
+        "everything written since the restore time; restore into a new instance instead."
+    ]
+
+
+def test_a_path_that_only_starts_with_the_same_letters_is_not_a_restore():
+    found = destroy_problems(
+        plan(resource("aws_db_instance.intake", ["delete", "create"], replace_paths=[["restore_to_point_in_time_x"]]))
+    )
+    assert found == [
+        "aws_db_instance.intake would be destroyed and created again, empty, because restore_to_point_in_time_x "
+        "cannot change in place."
+    ]
+
+
 def test_a_database_deleted_is_named():
     found = destroy_problems(plan(resource("aws_rds_cluster.intake", ["delete"])))
     assert found == ["aws_rds_cluster.intake would be destroyed, and the data in it with it."]
@@ -129,6 +156,12 @@ def test_a_database_updated_created_or_read_is_fine():
             resource("data.aws_db_instance.intake", ["read"], mode="data"),
         )
     )
+    assert found == []
+
+
+def test_a_data_source_is_never_destroyed_whatever_its_type():
+    # Terraform only reads a data source, so even a delete in its entry destroys nothing.
+    found = destroy_problems(plan(resource("data.aws_db_instance.intake", ["delete"], mode="data")))
     assert found == []
 
 

@@ -65,7 +65,8 @@ def destroy_problems(plan: dict[str, Any]) -> list[str]:
 
     For each managed resource of a type in DATABASES, in the plan's order:
     - a delete: "<address> would be destroyed, and the data in it with it."
-    - a replace forced by RESTORE (a point-in-time restore written into the live database): "<address> would be
+    - a replace forced by RESTORE, that is one of its `replace_paths` starts with RESTORE (a point-in-time restore
+      written into the live database, or a change to a setting inside that block): "<address> would be
       destroyed and replaced by a new database restored from its backups, losing everything written since the
       restore time; restore into a new instance instead."
     - any other replace: "<address> would be destroyed and created again, empty, because <paths> cannot change in
@@ -80,7 +81,7 @@ def destroy_problems(plan: dict[str, Any]) -> list[str]:
         address = change["address"]
         if what == "delete":
             problems.append(f"{address} would be destroyed, and the data in it with it.")
-        elif what == "replace" and [RESTORE] in (change["change"].get("replace_paths") or []):
+        elif what == "replace" and any(path[:1] == [RESTORE] for path in change["change"].get("replace_paths") or []):
             problems.append(
                 f"{address} would be destroyed and replaced by a new database restored from its backups, losing "
                 "everything written since the restore time; restore into a new instance instead."
