@@ -17,25 +17,25 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 2.2 · Signing in to the cloud with OIDC
 
 - **The problem.** The pilot deployed with an AWS access key stored in GitHub, which works for anyone who copies it.
-- **Our approach.** GitHub's OIDC token, traded for a role whose trust policy names one job in full: the audience exactly `sts.amazonaws.com`, the subject `repo:acme-law/intake:environment:production`, no wildcard and no prefix; and Azure's federated credential, which matches exactly.
-- **In production?** Yes. One role per environment with only the permissions its deploy needs, trust policies written as code (Module 5's Terraform) and checked in CI, and the move to GitHub's numeric-id subjects made before the repository is ever renamed.
+- **Our approach.** GitHub's OIDC token, traded for a role whose trust policy names one repository's production environment in full: the audience exactly `sts.amazonaws.com`, the subject `repo:acme-law/intake:environment:production`, no wildcard and no prefix; and Azure's federated credential, which matches exactly.
+- **In production?** Yes. One role per environment with only the permissions its deploy needs, trust policies written as code (Module 5's Terraform, coming soon: [course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md)) and checked in CI, and the move to GitHub's numeric-id subjects made before the repository is ever renamed.
 
 ### 2.3 · Environments, approvals and promotion
 
 - **The problem.** Anyone who could run the workflow could deploy to production, from any branch, and production ran an image built again, never tested.
-- **Our approach.** A production environment with a required reviewer, prevent self-review and protected branches only, read from GitHub's REST answer; one build, promoted by its digest from staging to production; and a deploy record of what went where.
+- **Our approach.** A production environment with a required reviewer, prevent self-review and protected branches only, read from GitHub's REST answer, and administrators' bypass turned off, which the answer does not show, so it is checked in the environment's settings; one build, promoted by its digest from staging to production, read by the deploy command itself through `env:`, with `build` in each deploy job's own `needs`; one deploy per environment at a time, in a `concurrency` group that rollbacks share; and a deploy record of what went where.
 - **In production?** Yes. In a private repository, required reviewers need GitHub Enterprise; teams without it put the approval elsewhere (a change ticket the deploy script checks, say) and record it the same way.
 
 ### 2.4 · Rolling back
 
 - **The problem.** The only way back was to build an old commit again: slow, and untested.
-- **Our approach.** From the deploy record: what runs now, the latest earlier image that succeeded in the same environment, and a rollback through the same pipeline with that digest, started by a person with typed inputs passed safely to the shell.
-- **In production?** Yes, with database changes made in steps the previous image can live with, and the rollback practised before it is needed (Module 6's restore drill).
+- **Our approach.** From the deploy record: what runs now, the latest earlier image that succeeded in the same environment, and a rollback through the same pipeline with that digest, started by a person with typed inputs passed safely to the shell, and checked again inside the lock against what runs and against the record.
+- **In production?** Yes, with database changes made in steps the previous image can live with, and the rollback practised before it is needed (Module 6's restore drill, coming soon: [course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md)).
 
 ### 2.5 · The eval gate as a job
 
 - **The problem.** Nothing checked that the assistant still read enquiries well before a deploy, and the pilot's gate ran with nothing waiting for it.
-- **Our approach.** Course 5's gate as a job that every deploy waits for, no status check function in a deploy's `if:`, no `continue-on-error` on the gate, a run played offline by GitHub's rules, and only a pass for the commit being deployed.
+- **Our approach.** Course 5's gate as a job that every deploy waits for, no status check function in a deploy's `if:`, no `continue-on-error` on the gate or its steps, a gate step that runs on its own with no `if:`, a run played offline by GitHub's rules, and only a pass for the commit being deployed.
 - **In production?** Yes. The gate also runs on every pull request (course 5), and tracing in production (course 5's Module 4) watches what the gate cannot: real enquiries.
 
 ## Check questions
@@ -86,4 +86,4 @@ explanation: >-
 - [Expressions: status check functions](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions)
 - [Course 1's step 6.8](https://github.com/IcodeNet/icode-course-fde-python/blob/main/course/exercises/67/README.md), the first CI workflow, and [course 5's step 3.4](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/course/exercises/36/README.md), the gate in GitHub Actions
 
-**Next:** Module 3 keeps the service's own secrets, the model key and the database password, in a secret store, rotates them without downtime, and keeps them out of every log.
+**Next:** Module 3, coming soon ([course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md)), keeps the service's own secrets, the model key and the database password, in a secret store, rotates them without downtime, and keeps them out of every log.

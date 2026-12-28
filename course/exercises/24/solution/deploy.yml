@@ -33,6 +33,11 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     environment: staging
+    # One deploy to staging at a time, releases and rollbacks alike, each waiting its turn: none is cancelled.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
       id-token: write
@@ -43,13 +48,21 @@ jobs:
           role-to-assume: arn:aws:iam::000000000000:role/acme-law-intake-deploy-staging
           aws-region: eu-west-2
       # The firm's deploy script points the service at the image by digest, then records the deploy.
-      - run: ./scripts/deploy.sh staging "${{ needs.build.outputs.digest }}"
+      # The digest reaches the shell as an environment variable, never pasted into the command (step 2.4).
+      - env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: ./scripts/deploy.sh staging "$DIGEST"
   deploy-production:
     needs: [build, deploy-staging]
     runs-on: ubuntu-24.04
     environment:
       name: production
       url: https://intake.acme-law.example
+    # One deploy to production at a time, releases and rollbacks alike, each waiting its turn: none is cancelled.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
       id-token: write
@@ -59,4 +72,6 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::000000000000:role/acme-law-intake-deploy-production
           aws-region: eu-west-2
-      - run: ./scripts/deploy.sh production "${{ needs.build.outputs.digest }}"
+      - env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: ./scripts/deploy.sh production "$DIGEST"

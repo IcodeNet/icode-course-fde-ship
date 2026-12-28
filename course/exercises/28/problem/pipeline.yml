@@ -33,14 +33,28 @@ jobs:
     needs: [build, scan, eval-gate]
     runs-on: ubuntu-24.04
     environment: staging
+    # One deploy to staging at a time, releases and rollbacks alike, each waiting its turn: none is cancelled.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+      queue: max
     steps:
-      - run: ./scripts/deploy.sh staging "${{ needs.build.outputs.digest }}"
+      - env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: ./scripts/deploy.sh staging "$DIGEST"
   deploy-production:
     needs: [build, deploy-staging]
     runs-on: ubuntu-24.04
     environment: production
+    # One deploy to production at a time, releases and rollbacks alike, each waiting its turn: none is cancelled.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+      queue: max
     steps:
-      - run: ./scripts/deploy.sh production "${{ needs.build.outputs.digest }}"
+      - env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: ./scripts/deploy.sh production "$DIGEST"
   notify:
     # Tells the team how the run ended, whatever happened: it deploys nothing.
     needs: [deploy-production]

@@ -98,21 +98,51 @@ def condition_holds(condition: dict[str, Any], claims: dict[str, Any]) -> bool:
     raise NotImplementedError("Not implemented: condition_holds")
 
 
+def federated(statement: dict[str, Any]) -> list[Any]:
+    """The federated principals a statement names: its `Principal` `Federated`, one value or a list. A `Principal`
+    of "*" (everyone) gives ["*"]; one with no `Federated` gives []."""
+    principal = statement.get("Principal") or {}
+    if principal == "*":
+        return ["*"]
+    return as_list(principal.get("Federated", [])) if isinstance(principal, dict) else []
+
+
 def applies(statement: dict[str, Any], claims: dict[str, Any]) -> bool:
     """True when a statement is about GitHub's tokens taking this role, and its condition holds: its `Action` is or
-    includes "sts:AssumeRoleWithWebIdentity", its `Principal` `Federated` is or includes PROVIDER_ARN, and
-    condition_holds for its `Condition` (none means {})."""
-    federated = (statement.get("Principal") or {}).get("Federated", [])
+    includes "sts:AssumeRoleWithWebIdentity", its federated principals include PROVIDER_ARN, and condition_holds for
+    its `Condition` (none means {}). It reads only what it knows, so it is how an Allow is read: an Allow this check
+    cannot read is not counted."""
     return (
         "sts:AssumeRoleWithWebIdentity" in as_list(statement.get("Action", []))
-        and PROVIDER_ARN in as_list(federated)
+        and PROVIDER_ARN in federated(statement)
         and condition_holds(statement.get("Condition") or {}, claims)
+    )
+
+
+def may_apply(statement: dict[str, Any], claims: dict[str, Any]) -> bool:
+    """How a Deny is read: True unless the check can see that the statement does not apply. Its actions may hold
+    IAM's wildcards ("sts:*", "*", matched without case, as IAM matches actions); its principals may be PROVIDER_ARN
+    or "*"; and in its `Condition`, an operator this check does not know (StringNotEquals, say) is taken as holding,
+    while StringEquals and StringLike are read by condition_holds. So a Deny the check cannot read refuses the token,
+    as an Allow it cannot read does not grant it."""
+    action = "sts:assumerolewithwebidentity"
+    actions = [str(value).lower() for value in as_list(statement.get("Action", []))]
+    known = {
+        operator: keys
+        for operator, keys in (statement.get("Condition") or {}).items()
+        if operator in {"StringEquals", "StringLike"}
+    }
+    return (
+        any(string_like(pattern, action) for pattern in actions)
+        and any(value in {PROVIDER_ARN, "*"} for value in federated(statement))
+        and condition_holds(known, claims)
     )
 
 
 def trusts(policy: dict[str, Any], claims: dict[str, Any]) -> bool:
     """True when a role's trust policy lets a token with these claims take the role, as IAM decides it: some
-    statement with "Effect": "Allow" applies, and no statement with "Effect": "Deny" applies (a Deny always wins)."""
+    statement with "Effect": "Allow" applies, and no statement with "Effect": "Deny" may apply (a Deny always
+    wins). An Allow is read with applies, a Deny with may_apply: what this check cannot read never lets a token in."""
     raise NotImplementedError("Not implemented: trusts")
 
 
@@ -138,7 +168,8 @@ def credential_matches(credential: dict[str, Any], claims: dict[str, Any]) -> bo
 
     Every part must match exactly, with case counted and no wildcards: the credential's `issuer` is the token's
     `iss`, its `subject` is the token's `sub`, and the token's `aud` (one value or a list) includes one of the
-    credential's `audiences`.
+    credential's `audiences`. This is a standard credential; a flexible one (in preview), which matches `sub` with
+    wildcards, is not played here.
     """
     raise NotImplementedError("Not implemented: credential_matches")
 

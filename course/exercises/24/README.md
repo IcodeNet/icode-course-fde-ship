@@ -10,12 +10,14 @@ Step 2.2 lets the production deploy job into the firm's cloud because its token 
 
 **Environments.** An **environment** is a named copy of the service: here **staging**, the firm's rehearsal copy with invented data, and **production**, the one its staff use. In GitHub, an [environment](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) is also a set of rules: a job that names it with `environment: production` waits until every one of its **protection rules** passes before it goes to a runner, and only then can it read the environment's own secrets. The rules this step relies on:
 
-- **Required reviewers:** up to six people or teams; one of them must approve the job. With **prevent self-reviews** on, whoever started the deployment cannot approve it, so one person alone can never ship.
+- **Required reviewers:** up to six people or teams; one of them must approve the job. With **prevent self-reviews** on, whoever started the deployment cannot approve it. That makes it two people only when administrators cannot skip the rules too: GitHub says that "by default, administrators can bypass the protection rules and force deployments to specific environments", so the firm turns that off in the environment's settings.
 - **Deployment branches:** no restriction, protected branches only, or selected branches and tags. With no restriction, a workflow on any branch can name `environment: production`, and its token then carries step 2.2's production subject.
 
 So step 2.2's trust policy and these rules work together: AWS's own guidance, when a trust policy names a GitHub environment, is to protect that environment and restrict which branches deploy to it ([AWS: a role for GitHub's OIDC provider](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html#idp_oidc_Create_GitHub)). One fact about plans: in a private repository, as the firm's is, required reviewers need GitHub Enterprise; on the Free, Pro and Team plans they work in public repositories only. The page above lists what each plan has.
 
-**Reading the rules.** A workflow file cannot show its environments' rules: they live in the repository's settings. GitHub's REST API lists them: `GET /repos/acme-law/intake/environments` answers with each environment's `protection_rules` (a `required_reviewers` rule has `reviewers` and `prevent_self_review`) and its `deployment_branch_policy`, which is `null` for no restriction ([REST: deployment environments](https://docs.github.com/en/rest/deployments/environments)). `environments.json` is that answer, recorded for the firm; `environments-pilot.json` is the pilot's. The same check can run on a fresh answer whenever the settings change.
+**Reading the rules.** A workflow file cannot show its environments' rules: they live in the repository's settings. GitHub's REST API (its web interface for programs: a program asks for an address and gets JSON back) lists them: `GET /repos/acme-law/intake/environments` answers with each environment's `protection_rules` (a `required_reviewers` rule has `reviewers` and `prevent_self_review`) and its `deployment_branch_policy`, which is `null` for no restriction ([REST: deployment environments](https://docs.github.com/en/rest/deployments/environments)). `environments.json` is that answer, recorded for the firm; `environments-pilot.json` is the pilot's. The same check can run on a fresh answer whenever the settings change.
+
+**What the check does not see.** It reads one answer, and trusts two settings it cannot follow up. With `custom_branch_policies: true` ("selected branches and tags"), the patterns themselves are in another answer, `GET /repos/acme-law/intake/environments/production/deployment-branch-policies`, whose `branch_policies` each hold a `name` pattern; a pattern of `*` lets every branch in ([REST: deployment branch policies](https://docs.github.com/en/enterprise-cloud@latest/rest/deployments/branch-policies)). Read them before you trust the setting. With `protected_branches: true`, only branches with a protection rule may deploy, but GitHub says that "if no branch protection rules are defined for any branch in the repository, then all branches can deploy" ([deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)). So check that `main` is protected, too. Nor does the answer show whether administrators may bypass the rules; read that in the environment's settings.
 
 **Promotion by digest: build once.** Even with step 1.1's pinned base and hashed packages, a second build of the same commit runs every step again and, unless the build fixes them, writes new timestamps into the image ([Docker: reproducible builds](https://docs.docker.com/build/building/reproducible-builds/)), so it gives an image with another digest: an image nobody has tested. Without those pins it can also pick up other packages. So the pipeline builds once, pushes the image to the registry, and passes on its **digest** (the hash of the image's contents, step 1.1), which `docker/build-push-action` gives as its `digest` output ([build-push-action](https://github.com/docker/build-push-action)). The build job publishes it as a job output, and every deploy job names `${{ needs.build.outputs.digest }}`:
 
@@ -26,18 +28,34 @@ build:
 deploy-staging:
   needs: build
   environment: staging
+  concurrency:
+    group: deploy-staging
+    cancel-in-progress: false
+    queue: max
   steps:
-    - run: ./scripts/deploy.sh staging "${{ needs.build.outputs.digest }}"
+    - env:
+        DIGEST: ${{ needs.build.outputs.digest }}
+      run: ./scripts/deploy.sh staging "$DIGEST"
 deploy-production:
   needs: [build, deploy-staging]
   environment: production
+  concurrency:
+    group: deploy-production
+    cancel-in-progress: false
+    queue: max
   steps:
-    - run: ./scripts/deploy.sh production "${{ needs.build.outputs.digest }}"
+    - env:
+        DIGEST: ${{ needs.build.outputs.digest }}
+      run: ./scripts/deploy.sh production "$DIGEST"
 ```
 
-`./scripts/deploy.sh` is the firm's own script, which points the service at that digest; Module 5 writes what it changes. The registry here is Amazon ECR (Elastic Container Registry), at `000000000000.dkr.ecr.eu-west-2.amazonaws.com`. A tag (`:latest`, or even `:<commit>`) can be pushed again, so a deploy job that names a tag can run an image nobody tested; a digest cannot change. And production waits for staging, so no image reaches production that staging never ran.
+The digest reaches the shell through `env:`, never pasted into the command, as step 2.4 explains for any value a shell reads, and the step that deploys must take it itself, in its command or an action's input: a digest echoed by another step, or set in `env:` and never read, does not count. `promotion_problems` finds the deploying steps by the word `deploy` (in `./scripts/deploy.sh`, or an action's name), and refuses any image they name by a tag alone, in the command, an input or `env:`: `intake:latest`, or `acme-law/intake:${{ github.sha }}`, since an expression is a tag too. A tag followed by a digest (`acme-law/intake:release@sha256:…`) is pinned by the digest, so it is fine. What it cannot see is what the script does with the digest it is given: `deploy.sh` itself must deploy that digest, and refuse to run without one. Each deploy job lists `build` in its own `needs`, even production, which also waits for staging: GitHub's `needs` context "contains outputs from all jobs that are defined as a direct dependency of the current job" ([contexts](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts)), so a job that waits for `build` only through staging reads an empty digest.
 
-**The deploy record.** Each deploy adds a line to the firm's deploy record: the environment, the commit, the digest, the workflow run's id, when it finished (in UTC, with its time zone written) and whether it and the checks after it succeeded. `deploys.json` is that record. Before production runs a digest, `promotion_refusal` asks the record whether staging ran that digest and succeeded. A failed staging deploy of the same digest does not count, and neither does a success of any other digest. Step 2.4 uses the same record to roll back.
+`./scripts/deploy.sh` is the firm's own script, which points the service at that digest; Module 5, coming soon ([course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md)), writes what it changes. The registry here is Amazon ECR (Elastic Container Registry), at `000000000000.dkr.ecr.eu-west-2.amazonaws.com`. A tag (`:latest`, or even `:<commit>`) can be pushed again, so a deploy job that names a tag can run an image nobody tested; a digest cannot change. And production waits for staging, so no image reaches production that staging never ran.
+
+**One deploy at a time.** Two pushes to `main` a minute apart start two runs, and without a limit both deploy at once: the older image can finish last and stay in production. A `concurrency` group allows at most one running job in the group; another waits ([control workflow concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)). The firm uses one group per environment, `deploy-staging` and `deploy-production`, shared with step 2.4's rollback, so a rollback during an incident waits for a release instead of racing it. `cancel-in-progress: false` lets a running deploy finish, and `queue: max` keeps waiting deploys in the queue: by default GitHub keeps only one waiting job in a group and cancels the one already waiting, which could be the rollback. (`queue: max` keeps up to 100 waiting, which is far more than the firm ever has.)
+
+**The deploy record.** Each deploy adds a line to the firm's deploy record: the environment, the commit, the digest, the workflow run's id, when it finished (in UTC, Coordinated Universal Time, the same as London's winter time, with its time zone written) and whether it and the checks after it succeeded. `deploys.json` is that record. Before production runs a digest, `promotion_refusal` asks the record whether staging ran that digest and succeeded. A failed staging deploy of the same digest does not count, and neither does a success of any other digest. Step 2.4 uses the same record to roll back.
 
 ## Check questions
 
