@@ -138,7 +138,7 @@ def test_minus_one_is_every_port_whatever_ports_it_names():
 
 def test_only_tcp_on_443_passes():
     assert egress_problems(plan(egress("https"), egress("tcp_number", proto="6"))) == []
-    found = egress_problems(plan(egress("quic", proto="udp"), egress("gre", proto="47", from_port=None, to_port=None)))
+    found = egress_problems(plan(egress("quic", proto="udp"), egress("gre", frm=None, to=None, proto="47")))
     assert found == [
         "aws_vpc_security_group_egress_rule.quic lets the service send udp to 0.0.0.0/0; send TCP on port 443 only.",
         "aws_vpc_security_group_egress_rule.gre lets the service send 47 to 0.0.0.0/0; send TCP on port 443 only.",

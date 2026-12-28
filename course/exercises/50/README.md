@@ -39,15 +39,16 @@ resource "aws_db_instance" "intake" {
 
 ```question
 id: replace-not-update
-prompt: A plan shows ["delete", "create"] for aws_db_instance.intake. What will apply do to the database?
+prompt: A plan shows ["delete", "create"] for aws_db_instance.intake, and its replace_paths do not name restore_to_point_in_time. What will apply do to the database?
 options:
   - Change one setting and keep the data
   - Destroy the database and create a new, empty one
   - Nothing until someone confirms each step
 answer: Destroy the database and create a new, empty one
 explanation: >-
-  Both orders of delete and create mean replace. For a database, the new one starts empty, whatever the old one
-  held, unless the replace is a restore, which rebuilds it from backups and still loses what came after.
+  Both orders of delete and create mean replace, and a plain replace starts the new database empty, whatever the
+  old one held. A restore is the exception: its new database is rebuilt from backups, and still loses what came
+  after the restore time.
 ```
 
 ```question
