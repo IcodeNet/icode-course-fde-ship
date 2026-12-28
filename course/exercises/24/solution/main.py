@@ -43,7 +43,8 @@ DEPLOY_ACTION = re.compile(r"\bdeploy\b", re.IGNORECASE)
 WRAPPERS = frozenset({"env", "sudo", "exec", "command", "time", "nohup"})
 # The options of a wrapper that take the next word as their value: `sudo -u deployer ./deploy.sh` runs deploy.sh as
 # the user deployer, so deployer is skipped with -u. Written as one word (-udeployer, --user=deployer), an option is
-# one word to skip. From sudo's manual (https://www.sudo.ws/docs/man/sudo.man/), GNU env's
+# one word to skip. env's -S (--split-string) is apart: its value is the command itself, split into words
+# (SPLIT_STRING). From sudo's manual (https://www.sudo.ws/docs/man/sudo.man/), GNU env's
 # (https://www.gnu.org/software/coreutils/manual/html_node/env-invocation.html) and GNU time's
 # (https://www.gnu.org/software/time/).
 VALUE_OPTIONS = {
@@ -51,15 +52,17 @@ VALUE_OPTIONS = {
         {"-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "--close-from"}
         | {"-D", "--chdir", "-T", "--command-timeout", "-U", "--other-user"}
     ),
-    "env": frozenset({"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}),
+    "env": frozenset({"-u", "--unset", "-C", "--chdir"}),
     "time": frozenset({"-o", "--output", "-f", "--format"}),
 }
+SPLIT_STRING = frozenset({"-S", "--split-string"})
 # The shell's own words that come before a command on the same line: `then ./deploy.sh …` and `{ ./deploy.sh …; }`
-# run deploy.sh. ( and $( are cut at in `commands`, so they never start a word.
+# run deploy.sh. ( is cut at in `commands`, so it never starts a word.
 SHELL_WORDS = frozenset({"if", "then", "elif", "else", "while", "until", "do", "!", "{"})
-# A heredoc: `<<EOF`, then lines that the command reads as its input, up to a line `EOF`. `<<<` is a one-line string,
-# not a heredoc. The lines are text to the shell, and the check does not read them (see has_heredoc).
-HEREDOC = re.compile(r"(?<!<)<<(?!<)")
+# A heredoc: `<<EOF` (or <<-EOF, <<'EOF', <<"EOF"), then lines that the command reads as its input, up to a line
+# `EOF`. Its word starts with a letter or _, so `1 << 2`, a shift in arithmetic, is not one, and nor is `<<<`, a
+# one-line string. The lines are text to the shell, and the check does not read them (see has_heredoc).
+HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*['\"]?[A-Za-z_]")
 
 
 class Deploy(BaseModel):
@@ -126,14 +129,12 @@ def commands(run: str) -> list[str]:
       quotes an apostrophe is plain text;
     - the text is cut at &&, &, ||, |, ; and new lines outside quotes, but not at the & of a redirect such as 2>&1
       or &>;
-    - it is cut at ( and ) and at $( and backticks, which run what is inside them: `OUT=$(./deploy.sh …)` holds the
-      command ./deploy.sh. A $( or a backtick inside double quotes runs a command too, and the quotes go on after it;
+    - it is cut at ( and ) outside quotes, so `( ./deploy.sh … )` holds the command ./deploy.sh. A command
+      substitution, $( … ) or backticks, is not read: the $( and the backticks stay in the command around them;
     - a # that starts a word outside quotes starts a comment, which is dropped."""
     found: list[str] = []
     current: list[str] = []
     quote = ""
-    # For each ( or backtick still open: what closes it, and the quote that was open before it.
-    opened: list[tuple[str, str]] = []
     index = 0
     while index < len(run):
         char = run[index]
@@ -149,17 +150,6 @@ def commands(run: str) -> list[str]:
         elif char == "\\" and after:
             current += [char, after]
             index += 1
-        elif char == "$" and after == "(":
-            opened.append((")", quote))
-            quote, cut = "", True
-            index += 1
-        elif char == "`":
-            if opened and opened[-1][0] == "`":
-                quote = opened.pop()[1]
-            else:
-                opened.append(("`", quote))
-                quote = ""
-            cut = True
         elif quote:
             current.append(char)
             if char == quote:
@@ -173,12 +163,10 @@ def commands(run: str) -> list[str]:
             continue
         elif char == "&" and ((current and current[-1] in "<>") or after == ">"):
             current.append(char)
-        elif char == "(":
-            opened.append((")", ""))
-            cut = True
-        elif char == ")":
-            if opened and opened[-1][0] == ")":
-                quote = opened.pop()[1]
+        elif char == "$" and after == "(":
+            current += [char, after]
+            index += 1
+        elif char in "()":
             cut = True
         elif char in "&|;\n":
             cut = True
@@ -224,14 +212,14 @@ def shell_text(command: str) -> str:
 def program(command: str) -> str:
     """The program a command runs, as the shell reads words (quotes taken off): its first word after any SHELL_WORDS,
     any NAME=value settings and any WRAPPERS with their options (an option in VALUE_OPTIONS with the word after it),
-    and env's own settings, or "" when there is none."""
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        words = command.split()
+    and env's own settings, or "" when there is none. After env's -S, the word after it is split into words, which
+    come first: `env -S './deploy.sh p' "$DIGEST"` runs ./deploy.sh."""
+    words = split(command)
     wrapper = ""
     while words:
-        if words[0] in VALUE_OPTIONS.get(wrapper, ()):
+        if wrapper == "env" and words[0] in SPLIT_STRING:
+            words = split(words[1]) + words[2:] if len(words) > 1 else []
+        elif words[0] in VALUE_OPTIONS.get(wrapper, ()):
             words = words[2:]
         elif re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0].startswith("-"):
             words = words[1:]
@@ -245,17 +233,42 @@ def program(command: str) -> str:
     return words[0] if words else ""
 
 
+def split(text: str) -> list[str]:
+    """A command's words as the shell splits them, quotes taken off; split at spaces when a quote is not closed."""
+    try:
+        return shlex.split(text)
+    except ValueError:
+        return text.split()
+
+
 def deploys_with(command: str) -> bool:
     """True when a command runs the firm's deploy program: its program is DEPLOY_PROGRAM or a path ending in it."""
     name = program(command)
     return name == DEPLOY_PROGRAM or name.endswith("/" + DEPLOY_PROGRAM)
 
 
+def arguments(command: str) -> str:
+    """The text of a command after its program's first appearance in it (program), or "" when the program is not
+    written there as it is (as in `./dep\\loy.sh`), so nothing before the program counts as its arguments. A quote
+    around the program (`'./deploy.sh'`) is part of the program, not of its arguments."""
+    name = program(command)
+    at = command.find(name) if name else -1
+    if at < 0:
+        return ""
+    end = at + len(name)
+    if at > 0 and command[at - 1] in "'\"" and command[end : end + 1] == command[at - 1]:
+        end += 1
+    return command[end:]
+
+
 def reads_digest(command: str, step: dict[str, Any]) -> bool:
     """True when a command hands the shell the built digest: it holds BUILT_DIGEST (GitHub puts the value in before
     the shell runs), or it reads, where the shell expands it (shell_text), a name the step's `env` maps to
     BUILT_DIGEST: $NAME, ${NAME}, or ${NAME:?message}, ${NAME:-default} and ${NAME:=default}, which give the value
-    when it is set. ${NAME:+other} gives `other`, not the digest; '$DIGEST' in single quotes is the text $DIGEST."""
+    when it is set. ${NAME:+other} gives `other`, not the digest; '$DIGEST' in single quotes is the text $DIGEST.
+    Only deploy.sh's own arguments count, the text after its program (arguments): in `sudo -u "$DIGEST" ./deploy.sh
+    p "$IMAGE"` sudo reads the digest, and deploy.sh never gets it."""
+    command = arguments(command)
     if BUILT_DIGEST.search(command):
         return True
     text = shell_text(command)
@@ -267,7 +280,7 @@ def reads_digest(command: str, step: dict[str, Any]) -> bool:
 
 def has_heredoc(run: str) -> bool:
     """True when a `run` holds a heredoc (HEREDOC) where the shell reads it: outside quotes and comments."""
-    return any(HEREDOC.search(re.sub(r'"[^"]*"', '""', shell_text(command))) for command in commands(run))
+    return any(HEREDOC.search(re.sub(r'"[^"]*"', '"_"', shell_text(command))) for command in commands(run))
 
 
 def deploys(step: dict[str, Any]) -> bool:

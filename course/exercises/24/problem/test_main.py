@@ -341,8 +341,15 @@ def test_a_wrapper_option_that_takes_a_value_is_skipped_with_its_value():
         'sudo -p "Password: " ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
         'env -u HOME ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
         'time -o t.txt ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        # env -S splits its value into the command: here it runs deploy.sh with $IMAGE.
+        'env -S ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        'env --split-string "./scripts/deploy.sh production" "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        # Only deploy.sh's own arguments count: here sudo and a setting read the digest, and deploy.sh gets $IMAGE.
+        'sudo -u "$DIGEST" ./scripts/deploy.sh production "$IMAGE"',
+        'COPY="$DIGEST" ./scripts/deploy.sh production "$IMAGE"',
     ):
         assert found(run) == missing, run
+    assert found('env -S "./scripts/deploy.sh production" "$DIGEST"') == []
 
 
 def test_a_backslash_at_a_line_end_joins_lines_only_where_the_shell_joins_them():
@@ -371,7 +378,7 @@ def test_a_backslash_at_a_line_end_joins_lines_only_where_the_shell_joins_them()
         assert found(run) == missing, run
 
 
-def test_deploy_sh_after_then_or_inside_brackets_on_one_line_is_still_the_deploy():
+def test_deploy_sh_after_then_or_in_brackets_on_one_line_is_still_the_deploy():
     staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
 
     def found(run):
@@ -384,10 +391,10 @@ def test_deploy_sh_after_then_or_inside_brackets_on_one_line_is_still_the_deploy
         'for try in 1 2; do ./scripts/deploy.sh production "$DIGEST" && break; done',
         '{ ./scripts/deploy.sh production "$DIGEST"; }',
         '( ./scripts/deploy.sh production "$DIGEST" )',
-        'OUT=$(./scripts/deploy.sh production "$DIGEST")',
-        'OUT="$(./scripts/deploy.sh production "$DIGEST")"',
-        # After $( … ) closes, the double quotes go on: the ; and the deploy.sh in them are text.
-        './scripts/deploy.sh production "$DIGEST"; echo "$(date) ; ./scripts/deploy.sh production $IMAGE"',
+        # A command substitution stays in the command around it, which is the deploy.
+        'env REGION="$(printf uk)" ./scripts/deploy.sh production "$DIGEST"',
+        'REGION=$(printf uk) ./scripts/deploy.sh production "$DIGEST"',
+        "'./scripts/deploy.sh' production \"$DIGEST\"",
     ):
         assert found(run) == [], run
     for run in (
@@ -396,9 +403,10 @@ def test_deploy_sh_after_then_or_inside_brackets_on_one_line_is_still_the_deploy
         'if false; then :; else ./scripts/deploy.sh production "$IMAGE"; fi; ./scripts/deploy.sh production "$DIGEST"',
         '( ./scripts/deploy.sh production "$IMAGE" )',
         '(./scripts/deploy.sh production "$IMAGE"); ./scripts/deploy.sh production "$DIGEST"',
-        'OUT=$(./scripts/deploy.sh production "$IMAGE")',
-        'OUT="$(./scripts/deploy.sh production "$IMAGE")"; ./scripts/deploy.sh production "$DIGEST"',
-        'OUT=`./scripts/deploy.sh production "$IMAGE"`; ./scripts/deploy.sh production "$DIGEST"',
+        'env REGION="$(printf uk)" ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        'REGION=$(printf uk) ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        # deploy.sh inside $( … ) is not read, so a job whose only deploy is there does not deploy the digest.
+        'OUT=$(./scripts/deploy.sh production "$DIGEST")',
     ):
         assert found(run) == missing, run
 
@@ -414,12 +422,16 @@ def test_a_step_with_a_heredoc_that_names_deploy_sh_is_refused():
     missing = ["live does not deploy needs.build.outputs.digest."]
     heredoc = {"env": {"DIGEST": DIGEST}, "run": 'bash <<EOF\n./scripts/deploy.sh production "$DIGEST"\nEOF'}
     assert found(heredoc) == missing
+    assert found({**heredoc, "run": heredoc["run"].replace("<<EOF", '<<"EOF"')}) == missing
     assert found({"run": "bash <<'EOF'\nsh ./scripts/deploy.sh production \"$IMAGE\"\nEOF"}, good) == missing
     # A heredoc in a step that does not name deploy.sh, and <<< or << in quotes, are not read as one.
     assert found({"run": "cat <<EOF > notes.txt\nRelease notes\nEOF"}, good) == []
     for run in (
         './scripts/deploy.sh production "$DIGEST" <<< yes',
         'echo "<<EOF"; ./scripts/deploy.sh production "$DIGEST"',
+        './scripts/deploy.sh production "$DIGEST" "notes <<EOF"',
+        # << in arithmetic is a shift, not a heredoc.
+        '(( n = 1 << 2 )); ./scripts/deploy.sh production "$DIGEST"',
     ):
         assert found({"env": {"DIGEST": DIGEST}, "run": run}) == [], run
 
