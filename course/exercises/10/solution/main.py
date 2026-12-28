@@ -6,6 +6,7 @@ Everything here makes and reads text: no Docker, no network and no cloud account
 import fnmatch
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,11 @@ from pydantic import BaseModel, Field, field_validator
 from review import DIGEST, SECRET_WORDS, dockerfile_problems, excludes_env
 
 HERE = Path(__file__).parent
+
+# A URL with a password in it, scheme://user:password@host, as step 1.5 reads one: the user name and the password
+# hold no `/`, `?` or `#`, which end the part of a URL before its path, query and fragment. An image's environment is
+# filled in when the image is built, so a password found there is in the image, whatever the setting is called.
+URL_PASSWORD = re.compile(r"://[^/?#@\s:]*:([^/?#@\s]+)@")
 
 # What the .dockerignore keeps out of every image of the course, in this order. `.env.example` is let back in on
 # purpose: it holds only placeholders, and the last line that matches a file decides.
@@ -127,7 +133,9 @@ def image_problems(inspect: list[dict[str, Any]], spec: ImageSpec, budget_mb: in
        `0` (with or without a group, such as `0:0`).
     3. "the image runs as <user>, not <spec.uid>." when it is another user.
     4. One line per setting in `Config.Env` (each `NAME=value`) whose name ends in a word of SECRET_WORDS (its last
-       part after `_`, in any case): "the image holds <NAME> in its environment." in the order of `Config.Env`.
+       part after `_`, in any case), or whose value holds a URL with a password (URL_PASSWORD), such as
+       INTAKE_DATABASE_URL=postgresql://intake:<password>@db/intake: "the image holds <NAME> in its environment." in
+       the order of `Config.Env`.
     5. "the image does not expose <spec.port>/tcp." when `Config.ExposedPorts` lacks it.
 
     The lines never repeat a setting's value.
@@ -144,8 +152,8 @@ def image_problems(inspect: list[dict[str, Any]], spec: ImageSpec, budget_mb: in
     elif user.partition(":")[0] != str(spec.uid):
         problems.append(f"the image runs as {user}, not {spec.uid}.")
     for setting in config.get("Env") or []:
-        name = setting.partition("=")[0]
-        if name.upper().split("_")[-1] in SECRET_WORDS:
+        name, _, value = setting.partition("=")
+        if name.upper().split("_")[-1] in SECRET_WORDS or URL_PASSWORD.search(value):
             problems.append(f"the image holds {name} in its environment.")
     if f"{spec.port}/tcp" not in (config.get("ExposedPorts") or {}):
         problems.append(f"the image does not expose {spec.port}/tcp.")

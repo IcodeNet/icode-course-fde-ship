@@ -472,8 +472,8 @@ PLANTED = [
     (
         "18",
         "a referenced password in a URL counts as written",
-        "url_secret = password is not None and REFERENCE.fullmatch(password.group(1)) is None",
-        "url_secret = password is not None",
+        "any(REFERENCE.fullmatch(password.group(1)) is None for password in passwords)",
+        "any(True for password in passwords)",
     ),
     (
         "12",
@@ -511,6 +511,48 @@ PLANTED = [
         "a drain with no token header passes the token check",
         "given is None or not secrets.compare_digest",
         "given is not None and not secrets.compare_digest",
+    ),
+    (
+        "14",
+        "the deadline starts after the settle time",
+        "    end = loop.time() + deadline_s\n    await asyncio.sleep(min(settle_s, deadline_s))\n",
+        "    await asyncio.sleep(min(settle_s, deadline_s))\n    end = loop.time() + deadline_s\n",
+    ),
+    (
+        "14",
+        "the drain route ignores the app's settle time",
+        "left = await drain(state, drain_s, settle_s)",
+        "left = await drain(state, drain_s)",
+    ),
+    (
+        "14",
+        "a prefix of the token passes the token check",
+        "given is None or not secrets.compare_digest(given.encode(), drain_token.encode())",
+        "given is None or not drain_token.startswith(given)",
+    ),
+    (
+        "18",
+        "only the first URL in a value is checked",
+        "passwords = URL_PASSWORD.finditer(str(value)) if written else iter(())",
+        "passwords = iter([m] if written and (m := URL_PASSWORD.search(str(value))) else [])",
+    ),
+    (
+        "18",
+        "a query or fragment can stand in for a user name",
+        'URL_PASSWORD = re.compile(r"://[^/?#@\\s:]*:([^/?#@\\s]+)@")',
+        'URL_PASSWORD = re.compile(r"://[^/:@\\s]*:([^/@\\s]+)@")',
+    ),
+    (
+        "10",
+        "a password in a URL in the image's environment is missed",
+        " or URL_PASSWORD.search(value):",
+        ":",
+    ),
+    (
+        "14",
+        "an empty drain token is accepted",
+        '    if drain_token == "":\n        raise ValueError',
+        "    if False:\n        raise ValueError",
     ),
 ]
 

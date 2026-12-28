@@ -22,7 +22,7 @@ The difference matters. If liveness checked the database, a short database outag
 **A clean stop, in the right order.** To stop a container, the platform takes it out of its load balancer and sends it SIGTERM, the signal that asks a process to stop; after a grace period (often 30 seconds) it kills it. Two facts set the order of what the service does:
 
 - **Requests keep arriving for a few seconds.** Taking a container out of the load balancer is a change that takes a few seconds to reach every node and proxy, so requests go on arriving after the stop has begun. Refusing them would turn a clean deployment into errors for clients, so the service keeps serving them.
-- **uvicorn's own shutdown comes last.** On SIGTERM, uvicorn stops listening, waits for the requests in flight up to `--timeout-graceful-shutdown`, and only then runs the app's shutdown code ([uvicorn's settings](https://uvicorn.dev/settings/)). A drain started from the app's shutdown code would begin after the work is already over, with no way left to answer a probe.
+- **uvicorn's own shutdown comes last.** On SIGTERM, uvicorn stops listening, waits for the requests in flight up to `--timeout-graceful-shutdown` (with no limit at all unless you set it), and only then runs the app's shutdown code ([uvicorn's settings](https://uvicorn.dev/settings/)). A drain started from the app's shutdown code would begin after the work is already over, with no way left to answer a probe.
 
 So, on Kubernetes, the drain starts **before** uvicorn's shutdown, and the service keeps serving through it:
 
@@ -35,17 +35,24 @@ So, on Kubernetes, the drain starts **before** uvicorn's shutdown, and the servi
          command: ["python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/drain', method='POST'), timeout=60)"]
    ```
 
-   The route answers only to this computer's own addresses. The service marks itself as draining, so readiness answers 503.
+   The route answers only to this computer's own addresses. The service marks itself as draining, so readiness answers 503. The hook's `timeout=60` must stay above the drain's deadline (20 seconds by default): if the hook gave up first, the platform would send SIGTERM while requests are still in flight. When the service has a drain token (see "Who may start a drain" below), the hook sends it too, read from the same environment variable, `INTAKE_DRAIN_TOKEN`:
+
+   ```yaml
+   lifecycle:
+     preStop:
+       exec:
+         command: ["python", "-c", "import os, urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/drain', method='POST', headers={'X-Drain-Token': os.environ['INTAKE_DRAIN_TOKEN']}), timeout=60)"]
+   ```
 2. **Keep serving while the change spreads.** The drain always waits a settle time first (5 seconds by default), serving every request, because the change takes that long to reach every node, every kube-proxy (the component that routes a Service's traffic on each node) and every load balancer, even when nothing is in flight. Then it waits until no request is in flight, up to its deadline, and the hook waits for the drain.
-3. **SIGTERM.** uvicorn stops listening and finishes what is left, up to `--timeout-graceful-shutdown`.
-4. **The grace period covers it all.** Set Kubernetes' `terminationGracePeriodSeconds` above the drain's deadline (which includes its settle time), plus `--timeout-graceful-shutdown`, plus a few seconds, so the platform never kills a container that is still finishing.
+3. **SIGTERM.** uvicorn stops listening and finishes what is left, up to `--timeout-graceful-shutdown`. That setting has no default limit: unless you set it, uvicorn waits for ever, and the platform kills it mid-work at the end of the grace period. Start uvicorn with `--timeout-graceful-shutdown 5`, say.
+4. **The grace period covers it all.** Set Kubernetes' `terminationGracePeriodSeconds` above the drain's deadline (which includes its settle time), plus `--timeout-graceful-shutdown`, plus a few seconds, so the platform never kills a container that is still finishing. With this step's defaults: the drain takes at most 20 seconds (its 5-second settle time is inside those 20, not added to them), uvicorn's graceful wait at most 5 more, so 25 seconds, plus a margin of 10 seconds for the hook's own Python to start and for the signal to arrive: `terminationGracePeriodSeconds: 35`. Kubernetes' default of 30 seconds would leave only 5 seconds of margin.
 
 Other platforms do this part differently:
 
 - **ECS** has no preStop hook and needs none for this: it takes a task out of its load balancer's target groups before it sends SIGTERM, and the target group's **deregistration delay** (the time a load balancer lets open connections finish after a target is removed) lets the requests in flight end ([ECS task lifecycle](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-lifecycle-explanation.html)). The grace period (`stopTimeout`) then covers uvicorn's own wait.
 - **Azure Container Apps** sends SIGTERM, then SIGKILL after its grace period (30 seconds by default), with no hook before it ([shutdown](https://learn.microsoft.com/azure/container-apps/application-lifecycle-management#shutdown)). There, uvicorn 0.58.0 (the version course 1 pins) has `--timeout-lame-duck`: after SIGTERM it keeps accepting connections for that many seconds, closing each after its next response, before it stops listening. Lame duck is a separate mechanism, not a drain: nothing calls `/drain`, so readiness stays 200 meanwhile. The grace period covers the lame-duck time plus `--timeout-graceful-shutdown`.
 
-**Who may start a drain.** A drain cannot be undone, so `/drain` answers only to this computer's own addresses (127.0.0.1 and ::1; the service listens on 0.0.0.0, so the hook's request comes from 127.0.0.1). That check trusts the client address uvicorn hands the app. Never run the service with `--forwarded-allow-ips='*'` (or `FORWARDED_ALLOW_IPS=*`), which lets uvicorn believe any caller that writes `X-Forwarded-For: 127.0.0.1` in a header, and never behind a proxy in the same pod that hides the real caller. Where that cannot be promised, give `make_app` a `drain_token`, set from an environment variable that the hook also reads and sends in an `X-Drain-Token` header, or have the hook simply sleep for the settle time instead of calling the route.
+**Who may start a drain.** A drain cannot be undone, so `/drain` answers only to this computer's own addresses (127.0.0.1 and ::1; the service listens on 0.0.0.0, so the hook's request comes from 127.0.0.1). That check trusts the client address uvicorn hands the app. Never run the service with `--forwarded-allow-ips='*'` (or `FORWARDED_ALLOW_IPS=*`), which lets uvicorn believe any caller that writes `X-Forwarded-For: 127.0.0.1` in a header, and never behind a proxy in the same pod that hides the real caller. Where that cannot be promised, give `make_app` a `drain_token`, set from the environment variable `INTAKE_DRAIN_TOKEN`, which the hook also reads and sends in an `X-Drain-Token` header (the second hook above). An empty token is refused when the app is made, because an empty header would then match it. Another way is to have the hook simply sleep for the settle time instead of calling the route, but `make_app` still adds `POST /drain`, so then too give it a `drain_token`, or block `/drain` at the proxy, so nothing outside can reach it.
 
 Liveness stays 200 while draining: a platform that restarted a draining container would drop exactly the work the drain is finishing.
 
@@ -110,7 +117,7 @@ explanation: >-
 
 - `readiness(checks, timeout_s)` runs every check at once with a time limit and says how each went.
 - `drain(state, deadline_s, settle_s)` begins a clean stop: readiness answers 503, the service keeps serving for the settle time and then until nothing is in flight, up to one fixed deadline, and it returns how many requests were still in flight at the end.
-- `make_app(checks, state, timeout_s, drain_s, settle_s, drain_token)` returns the FastAPI app with `/healthz`, `/readyz` (which looks at draining again after its checks), `POST /drain` for this computer only (and with the token, when one is given), and a middleware that counts every other request while it runs, draining or not.
+- `make_app(checks, state, timeout_s, drain_s, settle_s, drain_token)` returns the FastAPI app with `/healthz`, `/readyz` (which looks at draining again after its checks), `POST /drain` for this computer only (and with exactly the token, when one is given; an empty token raises `ValueError`), and a middleware that counts every other request while it runs, draining or not.
 
 Press **Run tests**. Then run `python main.py` in this step's folder (`.workshop/tracks/python/playgrounds/14`): an invented model host that never answers makes the service not ready, and `POST /drain`, as a preStop hook sends it, keeps serving for its settle time (1 second here) before it reports a clean stop.
 

@@ -208,6 +208,17 @@ def test_secret_settings_are_named_without_their_values():
     assert not any("acme" in line or "x=y" in line for line in problems)
 
 
+def test_a_password_in_a_url_is_named_whatever_the_setting_is_called():
+    env = [
+        "INTAKE_DATABASE_URL=postgresql://intake:acme-demo-not-a-real-password@db.acme-law.example/intake",
+        "INTAKE_CACHE_URL=redis://cache.acme-law.example:6379/0",
+        "LOGIN_URL=https://login.acme-law.example?next=intake:start@home",
+    ]
+    problems = image_problems(image(Env=env), INTAKE, budget_mb=100)
+    assert problems == ["the image holds INTAKE_DATABASE_URL in its environment."]
+    assert not any("acme-demo" in line for line in problems)
+
+
 def test_the_exposed_port_is_the_specs():
     assert image_problems(image(ExposedPorts={"8080/tcp": {}}), INTAKE, budget_mb=100) == [
         "the image does not expose 8000/tcp."

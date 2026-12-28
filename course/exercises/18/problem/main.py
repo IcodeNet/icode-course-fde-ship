@@ -19,8 +19,10 @@ SECRET_WORDS = frozenset({"KEY", "TOKEN", "SECRET", "PASSWORD"})
 REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*(?::?\?[^}]*)?\}|\$[A-Za-z_][A-Za-z0-9_]*")
 
 # A URL with a password in it, scheme://user:password@host, whatever the setting is called (INTAKE_DATABASE_URL,
-# say). Group 1 is the password.
-URL_PASSWORD = re.compile(r"://[^/:@\s]*:([^/@\s]+)@")
+# say). Group 1 is the password. The user name and the password hold no `/`, `?` or `#`, which end the part of a URL
+# before its path, query and fragment, so https://host.example?next=a:b@c holds no password. A value can hold more
+# than one URL: look at every match (URL_PASSWORD.finditer), not only the first.
+URL_PASSWORD = re.compile(r"://[^/?#@\s:]*:([^/?#@\s]+)@")
 
 # The addresses that only this computer can reach: IPv4's and IPv6's loopback.
 LOOPBACK = frozenset({"127.0.0.1", "::1"})
@@ -59,12 +61,12 @@ def environment_problems(service: str, environment: dict[str, Any] | list[str]) 
     "<service>: <NAME> is written in the Compose file; use ${<NAME>} and keep the value out of the file."
 
     A secret is a setting whose value is written in the file and whose name ends in a word of SECRET_WORDS (its last
-    part after `_`, in any case), or whose value holds a URL with a password (URL_PASSWORD) that is not itself a
-    reference, whatever the setting is called. The mapping form is NAME: value; the list form is "NAME=value", or
-    "NAME" alone, which takes the value from the shell and writes none. A whole value that REFERENCE matches is
-    filled in from the shell when Compose runs, and an empty or missing value (NAME: with nothing after it) writes
-    nothing. Anything else is written, a default such as ${NAME:-hunter2} and a reference with text around it
-    included.
+    part after `_`, in any case), or whose value holds a URL with a password (URL_PASSWORD, any of its URLs) that is
+    not itself a reference, whatever the setting is called. The mapping form is NAME: value; the list form is
+    "NAME=value", or "NAME" alone, which takes the value from the shell and writes none. A whole value that
+    REFERENCE matches is filled in from the shell when Compose runs, and an empty or missing value (NAME: with
+    nothing after it) writes nothing. Anything else is written, a default such as ${NAME:-hunter2} and a reference
+    with text around it included.
     """
     raise NotImplementedError("Not implemented: environment_problems")
 
