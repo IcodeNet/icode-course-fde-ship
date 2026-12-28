@@ -1,0 +1,11 @@
+{
+  "_about": "Invented: the firm's allow-list of reviewed test values. Each entry names a finding by fingerprint, never by its value.",
+  "allowed": [
+    {
+      "fingerprint": "ec0330f9334480d20c6bfffbe96e6646d0a53cf2d87de540fbd108c1cc40de43",
+      "path": "tests/test_settings.py",
+      "reason": "an invented key the settings tests read; it opens nothing",
+      "owner": "IT manager"
+    }
+  ]
+}

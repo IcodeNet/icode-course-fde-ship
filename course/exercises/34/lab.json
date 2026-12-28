@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Nothing secret in a log",
+  "description": "A logging filter in front of every handler: the service's secrets replaced by value, as written and URL-quoted, and a client's email addresses, UK phone numbers in any written form and names in any case, taken out of every message, every traceback and every stack before anything is written.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement uk_phone, redact and scrub in main.py, then run the tests."
+}

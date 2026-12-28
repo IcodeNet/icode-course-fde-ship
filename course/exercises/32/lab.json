@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Rotation without downtime",
+  "description": "The model key rotated in AWS's four steps with moto playing the staging labels: one pending version however often the first step runs, AWSCURRENT moved at the end, and the old key revoked only one cache lifetime after the switch and when nothing else still uses it; a whole rotation played minute by minute with no failed request.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement start_rotation, finish_rotation and revoke_refusal in main.py, then run the tests."
+}

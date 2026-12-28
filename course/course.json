@@ -142,6 +142,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-03-secrets",
+      "title": "Module 3 · Secrets and configuration",
+      "exercises": [
+        {
+          "id": "secret-store",
+          "title": "A secret store, read at start-up",
+          "steps": [
+            "30"
+          ]
+        },
+        {
+          "id": "rotation",
+          "title": "Rotation without downtime",
+          "steps": [
+            "32"
+          ]
+        },
+        {
+          "id": "redaction",
+          "title": "Nothing secret in a log",
+          "steps": [
+            "34"
+          ]
+        },
+        {
+          "id": "secret-scanning",
+          "title": "Secret scanning in CI",
+          "steps": [
+            "36"
+          ]
+        },
+        {
+          "id": "module-03-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "39"
+          ]
+        }
+      ]
     }
   ]
 }
