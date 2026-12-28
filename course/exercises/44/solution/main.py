@@ -27,8 +27,11 @@ SCOPE = "openid profile"
 STATE_TTL_S = 10 * 60
 # The bytes of randomness in each state, nonce and code verifier: 32 bytes is 43 characters of base64url.
 RANDOM_BYTES = 32
-# The error codes RFC 6749 (section 4.1.2.1) lets an authorisation server send back to the browser. The callback URL
-# can be written by anyone, so only these are ever shown; any other value is shown as "unknown".
+# The error codes the provider may send back to the browser: RFC 6749's seven (section 4.1.2.1,
+# https://www.rfc-editor.org/info/rfc6749/), OpenID Connect's four for a sign-in that needs the person (section 3.1.2.6
+# of https://openid.net/specs/openid-connect-core-1_0.html), and Entra ID's invalid_resource (the error table of
+# https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow). The callback URL can be written
+# by anyone, so only these are ever shown; any other value is shown as "unknown".
 OAUTH_ERRORS = frozenset(
     {
         "invalid_request",
@@ -38,6 +41,11 @@ OAUTH_ERRORS = frozenset(
         "invalid_scope",
         "server_error",
         "temporarily_unavailable",
+        "interaction_required",
+        "login_required",
+        "account_selection_required",
+        "consent_required",
+        "invalid_resource",
     }
 )
 # At most 96 random bytes, so the verifier stays within RFC 7636's 43 to 128 characters (96 bytes are 128).

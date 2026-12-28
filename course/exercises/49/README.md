@@ -23,7 +23,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 4.3 · The browser's sign-in
 
 - **The problem.** A person in a browser has a password at the provider, which the service must never see, and every value in the trip back can be stolen or played back.
-- **Our approach.** The authorisation code flow with PKCE (S256), a state used once and bound to the browser that started it, a nonce checked in the ID token, the provider's errors shown by their code only, and a session cookie that is `Secure`, `HttpOnly`, `SameSite=Lax` and `__Host-`.
+- **Our approach.** The authorisation code flow with PKCE (S256), a state used once and bound to the browser that started it, a nonce checked in the ID token, the provider's errors shown only as one of the codes the service knows, and only after the state is checked, and a session cookie that is `Secure`, `HttpOnly`, `SameSite=Lax` and `__Host-`.
 - **In production?** Yes, through a library such as MSAL or Authlib, with sign-out, refresh tokens and the firm's multi-factor sign-in added.
 
 ### 4.4 · One service calling another
