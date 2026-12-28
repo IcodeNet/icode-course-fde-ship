@@ -85,6 +85,25 @@ def test_a_forecast_alert_fires_again_only_after_it_dips_back():
     ]
 
 
+def test_a_forecast_exactly_on_the_budget_is_not_above_it():
+    rules = (Rule("forecast 100%", "forecast", percent=Decimal("100")),)
+    march = month([0] * 30 + [520], when="2027-03")
+    assert forecast(march["days"], 31) == Decimal("520")
+    assert play(march, Decimal("520"), rules) == []
+
+
+def test_three_times_an_average_that_does_not_divide_exactly_is_not_a_spike():
+    # The average of 0.01, 0 and 0 is 0.00333...; three times it is exactly 0.01, which is not more than 0.01.
+    assert not is_spike(Decimal("0.01"), d("0.01", 0, 0), Decimal("3"))
+    assert is_spike(Decimal("0.02"), d("0.01", 0, 0), Decimal("3"))
+
+
+def test_fewer_days_than_the_window_are_all_counted():
+    rules = (Rule("spike", "spike", factor=Decimal("3"), window=7),)
+    # Day 5 against all four days before it (average 32.5), not the last three: 40 is no spike.
+    assert play(month([100, 10, 10, 10, 40]), Decimal("1000"), rules) == []
+
+
 def test_a_forecast_on_its_line_is_not_above_it():
     rules = (Rule("forecast 100%", "forecast", percent=Decimal("100")),)
     assert play(month([10, 10]), Decimal("300"), rules) == []

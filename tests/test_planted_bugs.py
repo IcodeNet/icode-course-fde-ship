@@ -2068,8 +2068,8 @@ PLANTED = [
     (
         "64",
         "three times the average counted as a spike",
-        "    return cost > factor * (",
-        "    return cost >= factor * (",
+        "    return cost * len(previous) > factor * ",
+        "    return cost * len(previous) >= factor * ",
     ),
     (
         "64",

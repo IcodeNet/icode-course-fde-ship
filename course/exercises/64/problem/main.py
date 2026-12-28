@@ -60,13 +60,15 @@ def load(name: str = "months.json") -> dict[str, Any]:
 
 def forecast(so_far: list[Decimal], days_in_month: int) -> Decimal:
     """What the month is on course to cost: the average of the days so far, times the days in the month. A straight
-    line, exact; Decimal("0") when there are no days yet."""
+    line, multiplied before it is divided so that a forecast on the line is exactly on it; Decimal("0") when there are
+    no days yet."""
     raise NotImplementedError("Not implemented: forecast")
 
 
 def is_spike(cost: Decimal, previous: list[Decimal], factor: Decimal) -> bool:
     """True when one day's cost is more than `factor` times the average of `previous`, the days before it (the day
-    itself not among them). False when there are no previous days."""
+    itself not among them), compared without dividing (cost times the number of days against factor times their
+    sum), so an average such as 0.01 / 3 is not rounded first. False when there are no previous days."""
     raise NotImplementedError("Not implemented: is_spike")
 
 
@@ -82,7 +84,7 @@ def play(month: dict[str, Any], budget: Decimal, rules: tuple[Rule, ...] = RULES
       of the budget and the day before's was not (or there is no day before), so it fires again only after the
       forecast has dipped back to or below its line;
     - a spike rule fires on each day that is_spike says is a spike, against the `window` days before it, taken from
-      "before" as well when the month has not had that many yet."""
+      "before" as well when the month has not had that many yet, or all the days there are when there are fewer."""
     raise NotImplementedError("Not implemented: play")
 
 
