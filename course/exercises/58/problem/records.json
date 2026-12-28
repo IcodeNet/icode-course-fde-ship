@@ -1,0 +1,39 @@
+{
+  "_about": "Invented: what the intake service keeps, as records with ids only (no client's words), for Acme Law, an invented firm.",
+  "records": [
+    {
+      "kind": "enquiry",
+      "id": "E-1001",
+      "status": "declined",
+      "decided_at": "2027-06-30T23:30:00+00:00"
+    },
+    {
+      "kind": "enquiry",
+      "id": "E-1002",
+      "status": "declined",
+      "decided_at": "2027-07-01T22:30:00+00:00"
+    },
+    {
+      "kind": "enquiry",
+      "id": "E-1003",
+      "status": "taken-on",
+      "decided_at": "2027-01-04T10:00:00+00:00"
+    },
+    {
+      "kind": "enquiry",
+      "id": "E-1004",
+      "status": "open"
+    },
+    {
+      "kind": "enquiry",
+      "id": "E-1005",
+      "status": "declined",
+      "decided_at": "2027-02-01T09:15:00+00:00"
+    },
+    {
+      "kind": "audit",
+      "id": "A-000412",
+      "decided_at": null
+    }
+  ]
+}

@@ -231,6 +231,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-05-network-residency",
+      "title": "Module 5 · Network limits and data residency",
+      "exercises": [
+        {
+          "id": "terraform-plan",
+          "title": "Reading a Terraform plan",
+          "steps": [
+            "50"
+          ]
+        },
+        {
+          "id": "uk-only",
+          "title": "Keeping data in the UK",
+          "steps": [
+            "52"
+          ]
+        },
+        {
+          "id": "private-network",
+          "title": "A private network",
+          "steps": [
+            "54"
+          ]
+        },
+        {
+          "id": "egress",
+          "title": "What the service may reach",
+          "steps": [
+            "56"
+          ]
+        },
+        {
+          "id": "encryption-retention",
+          "title": "Encryption and keeping data only as long as needed",
+          "steps": [
+            "58"
+          ]
+        },
+        {
+          "id": "module-05-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "59"
+          ]
+        }
+      ]
     }
   ]
 }

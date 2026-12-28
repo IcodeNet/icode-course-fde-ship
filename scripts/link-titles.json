@@ -1,4 +1,6 @@
 {
   "$comment": "Expected Learn page titles, for links whose text names the page differently on purpose: {\"<url>\": \"<page title>\"}. The link checker compares the fetched page title with these instead of the link text.",
-  "titles": {}
+  "titles": {
+    "https://learn.microsoft.com/en-us/azure/foundry-classic/openai/how-to/managed-identity": "How to configure Azure OpenAI in Microsoft Foundry Models with Microsoft Entra ID authentication (classic)"
+  }
 }

@@ -1,0 +1,223 @@
+{
+  "_about": "Invented: a recorded `terraform show -json` plan for Acme Law, an invented firm. Every id, name and address is made up; account 000000000000 is the id LocalStack uses. Terraform ignores this key.",
+  "format_version": "1.2",
+  "terraform_version": "1.14.3",
+  "variables": {
+    "region": {
+      "value": "eu-west-2"
+    },
+    "azure_location": {
+      "value": "uksouth"
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.intake",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "identifier": "acme-law-intake",
+          "engine": "postgres",
+          "region": "eu-west-2",
+          "storage_encrypted": true
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_db_instance_automated_backups_replication.intake",
+      "mode": "managed",
+      "type": "aws_db_instance_automated_backups_replication",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "source_db_instance_arn": "arn:aws:rds:eu-west-2:000000000000:db:acme-law-intake",
+          "retention_period": 14,
+          "region": "eu-west-1"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_dynamodb_table.sessions",
+      "mode": "managed",
+      "type": "aws_dynamodb_table",
+      "name": "sessions",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "acme-law-sessions",
+          "billing_mode": "PAY_PER_REQUEST",
+          "region": "eu-west-2",
+          "replica": [
+            {
+              "region_name": "eu-west-1",
+              "point_in_time_recovery": true
+            }
+          ]
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_cloudwatch_log_group.intake",
+      "mode": "managed",
+      "type": "aws_cloudwatch_log_group",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "/acme-law/intake",
+          "retention_in_days": 90,
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_iam_role.intake_task",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "intake_task",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "acme-law-intake-task"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_cloudfront_distribution.intake_page",
+      "mode": "managed",
+      "type": "aws_cloudfront_distribution",
+      "name": "intake_page",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "comment": "The intake page for would-be clients",
+          "enabled": true
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "azurerm_storage_account.documents",
+      "mode": "managed",
+      "type": "azurerm_storage_account",
+      "name": "documents",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "acmelawdocuments",
+          "location": "uksouth",
+          "account_tier": "Standard",
+          "account_replication_type": "GRS"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "azurerm_cognitive_account.intake",
+      "mode": "managed",
+      "type": "azurerm_cognitive_account",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "acme-law-uksouth",
+          "kind": "OpenAI",
+          "location": "uksouth",
+          "custom_subdomain_name": "acme-law-uksouth",
+          "sku_name": "S0"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "azurerm_cognitive_deployment.extraction",
+      "mode": "managed",
+      "type": "azurerm_cognitive_deployment",
+      "name": "extraction",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "intake-extraction",
+          "cognitive_account_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/acme-law-intake/providers/Microsoft.CognitiveServices/accounts/acme-law-uksouth",
+          "model": [
+            {
+              "format": "OpenAI",
+              "name": "gpt-4.1-mini",
+              "version": "2025-04-14"
+            }
+          ],
+          "sku": [
+            {
+              "name": "GlobalStandard",
+              "capacity": 10
+            }
+          ]
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket.pilot_exports",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "pilot_exports",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "bucket": "acme-law-pilot-exports",
+          "region": "us-east-1"
+        },
+        "after": null,
+        "after_unknown": {}
+      }
+    }
+  ]
+}

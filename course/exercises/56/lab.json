@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "What the service may reach",
+  "description": "An egress allow-list of three hosts by full name: the database, the secret store and the model in UK South. The plan's firewall must allow exactly those names, checked by HTTPS server name, with no wildcard; its outbound rules open HTTPS only; and the service's own recorded calls are checked against the same list, whole names only.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement allow_list_problems, egress_problems and call_problems in main.py, then run the tests."
+}

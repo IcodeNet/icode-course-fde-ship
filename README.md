@@ -44,13 +44,18 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 4.4 | One service calling another | The service signed in as itself, with no secret, for one audience at a time; a person's token never passed on | The token request, a cache renewed early, and the outgoing headers | Written |
 | 4.5 | An audit log nobody can quietly change | Who, what and when for every view and change, chained by hashes and anchored, with no client's words in it | The log, and a check that finds an edit, a removal and a cut end | Written |
 | 4.6 | Recap | What Module 4 solved | | Written |
-| 5 | Network limits and data residency | Terraform plans read before anything is created, UK regions only, a private network, an egress allow-list, encryption and retention | The infrastructure, checked | Coming soon |
+| 5.1 | Reading a Terraform plan | The plan says what will be created, changed and destroyed before anything is; a replace destroys, and a database is never destroyed | A reading of `terraform show -json`, and a check that refuses a plan that destroys a database | Written |
+| 5.2 | Keeping data in the UK | Every resource and every copy in `uksouth`, `ukwest` or `eu-west-2`: replicated backups, replicas, geo-redundant pairs, the model's processing; global services decided by a person | A residency check of the plan | Written |
+| 5.3 | A private network | No public address, nothing open to every address in IPv4 or IPv6, the offices and VPN as the only way in on port 443, and the document store reachable only through the firm's network | Checks of the inbound rules and of everything public | Written |
+| 5.4 | What the service may reach | Three hosts by full name, no wildcard, HTTPS only; the firewall and the service's own calls checked against one list | Checks of the firewall's allow-list, the outbound rules and a day's calls | Written |
+| 5.5 | Encryption and keeping data only as long as needed | The firm's own key on every store; a declined enquiry deleted 30 days after the decision, in UK days; the audit log kept | An encryption check of the plan and the day's deletions | Written |
+| 5.6 | Recap | What Module 5 solved | | Written |
 | 6 | Cost alerts and handover | An estimate, budgets and alerts as code, alert rules you have tested, a runbook and a restore drill | The handover pack | Coming soon |
 | 7 | Capstone (advanced) | The acme-law client intake assistant | Deployed in the firm's environment and handed over | Coming soon |
 
 The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. A module that is coming soon is shown by its number; it is listed in the workshop once its steps are written.
 
-**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4, which are written.
+**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4; Module 5 is further reading on securing.
 
 ## Where this course fits
 

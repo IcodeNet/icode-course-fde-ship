@@ -154,6 +154,7 @@ def test_the_service_answers_401_with_a_challenge_and_403_without_one():
     assert bad.headers["www-authenticate"] == 'Bearer realm="acme-law-intake", error="invalid_token"'
     # The scheme is matched in any case; another scheme is no bearer token, so it gets no error code.
     lower = call("GET", "/enquiries/E-1001", authorization="bearer not-a-token")
+    assert call("GET", "/enquiries/E-1001", authorization=f"bearer {token(person('fee-earner'))}").status_code == 200
     assert lower.headers["www-authenticate"] == 'Bearer realm="acme-law-intake", error="invalid_token"'
     basic = call("GET", "/enquiries/E-1001", authorization="Basic c3RhZmYtMTpwYXNzd29yZA==")
     assert basic.status_code == 401 and basic.headers["www-authenticate"] == 'Bearer realm="acme-law-intake"'

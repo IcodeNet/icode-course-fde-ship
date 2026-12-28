@@ -21,7 +21,7 @@ Module 6   cost alerts and handover: an estimate, budgets and alerts as code, a 
 Module 7   capstone (advanced): the acme-law client intake assistant
 ```
 
-Modules 0 to 4 are written. Modules 5 to 7 are coming soon, and [the course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md) describes them. Each module starts with what the module before it leaves unsolved.
+Modules 0 to 5 are written. Modules 6 and 7 are coming soon, and [the course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md) describes them. Each module starts with what the module before it leaves unsolved.
 
 **New to Icode Workshop?** Watch how it works before you go on: the [short video](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-90s.mp4) (1 minute 24 seconds) or the [full tour](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-3min.mp4) (3 minutes 20 seconds). Both show how to read a lesson, run the tests, reset your code and compare it with the solution. They are filmed in another iCode course, so the lessons look different and the buttons are the same. The voice is AI-generated, and [captions](https://github.com/IcodeNet/Icode-workshop/tree/main/docs/video) are available.
 
@@ -68,6 +68,8 @@ How they differ:
 **What it costs: nothing.** No step needs a cloud account, an API key or a paid service. Where a lesson shows AWS or Azure, the tests read recorded files in the shape the cloud sends, and you may try the same commands against a local emulator on your own computer. A step that *can* use a real cloud account is marked **paid-optional**: its lesson says what is created, what it costs and how to delete it, and its tests still pass without it.
 
 **Optional, free: Docker.** [Docker Engine](https://docs.docker.com/engine/install/) or [Podman](https://podman.io/docs/installation) runs containers on your own computer. No test needs either: the tests read Dockerfiles as text. From Module 1 you can build and run the images yourself, and run LocalStack and Azurite in containers. Module 0 does not use it.
+
+**Optional, free: Terraform.** [Terraform](https://developer.hashicorp.com/terraform/install) makes the plans that Module 5 reads; `terraform -help` checks it, by listing its commands. No test needs it: Module 5's tests read recorded plans.
 
 **A step.** Each step is a folder with a lesson (this page), a starter (`problem/`, shown as **Starter**), tests and a reference solution (`solution/`, shown as **Solution**). You edit your own copy of the starter in **Your code**, and the tests run with **Run tests**. A starter fails with `Not implemented: <function>` until you write the function. The tests are the specification: read them before you write code. [Step 0.1 of course 1](https://github.com/IcodeNet/icode-course-fde-python/blob/main/course/exercises/01/README.md) explains the workshop's buttons in full.
 
