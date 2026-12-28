@@ -33,6 +33,8 @@ def runbook(*tasks):
         (timedelta(hours=1, minutes=21), "1 hour 21 minutes"),
         (timedelta(minutes=1), "1 minute"),
         (timedelta(0), "0 minutes"),
+        (timedelta(hours=2, seconds=30), "2 hours 30 seconds"),
+        (timedelta(minutes=1, seconds=1), "1 minute 1 second"),
     ],
 )
 def test_a_span_in_words(span, words):
@@ -60,6 +62,13 @@ def test_the_time_runs_from_the_failure_until_the_service_is_checked():
     found = drill_problems(drill(checked_at="2027-02-10T12:01:00+00:00"))
     assert found == ["The service was back after 2 hours 1 minute, over the firm's recovery time objective of 2 hours."]
     assert drill_problems(drill(checked_at="2027-02-10T12:00:00+00:00")) == []
+
+
+def test_seconds_over_the_target_are_shown():
+    found = drill_problems(drill(checked_at="2027-02-10T12:00:30+00:00"))
+    assert found == [
+        "The service was back after 2 hours 30 seconds, over the firm's recovery time objective of 2 hours."
+    ]
 
 
 def test_the_clock_starts_at_the_failure_not_at_the_request():

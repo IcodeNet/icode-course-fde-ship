@@ -28,12 +28,17 @@ def load(name: str) -> dict[str, Any]:
 
 
 def in_words(span: timedelta) -> str:
-    """A span of time in whole hours and minutes, for a person: "2 hours", "1 hour 21 minutes", "5 minutes"."""
-    minutes = int(span.total_seconds() // 60)
-    hours, minutes = divmod(minutes, 60)
-    parts = [f"{hours} hour{'s' if hours != 1 else ''}"] if hours else []
-    parts += [f"{minutes} minute{'s' if minutes != 1 else ''}"] if minutes or not hours else []
-    return " ".join(parts)
+    """A span of time in hours, minutes and seconds, for a person, each part only when it is not zero: "2 hours",
+    "1 hour 21 minutes", "2 hours 30 seconds" (so a drill 30 seconds over its target never reads as on it); "0
+    minutes" for no time at all."""
+    hours, rest = divmod(int(span.total_seconds()), 3600)
+    minutes, seconds = divmod(rest, 60)
+    parts = [
+        f"{number} {unit}{'s' if number != 1 else ''}"
+        for number, unit in ((hours, "hour"), (minutes, "minute"), (seconds, "second"))
+        if number
+    ]
+    return " ".join(parts) or "0 minutes"
 
 
 def moment(drill: dict[str, Any], field: str) -> datetime:

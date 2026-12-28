@@ -2455,6 +2455,18 @@ PLANTED = [
         'for thing, owner in handover["owners"].items() if not is_firms(owner)',
         'for thing, owner in handover["owners"].items() if not owner',
     ),
+    (
+        "62",
+        "a percentage from an amount shown unrounded",
+        'alert.percent.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP).normalize()',
+        "alert.percent.normalize()",
+    ),
+    (
+        "68",
+        "seconds over the target dropped from the time",
+        ', (seconds, "second"))',
+        ")",
+    ),
 ]
 
 

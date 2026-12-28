@@ -7,7 +7,7 @@ cloud and no network. Run it with `python main.py`.
 
 import json
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any, Literal
 
@@ -58,7 +58,8 @@ def alerts(type_: str, after: dict[str, Any]) -> list[Alert]:
 
     - aws_budgets_budget: `notification_type` "ACTUAL" is actual and "FORECASTED" is forecast; with `threshold_type`
       "PERCENTAGE" the percent is `threshold`, and with "ABSOLUTE_VALUE" it is `threshold` as a percentage of
-      `limit_amount`; the emails are `subscriber_email_addresses`.
+      `limit_amount` (times 100 before it is divided, to Decimal's 28 significant digits); the emails are
+      `subscriber_email_addresses`.
     - azurerm_consumption_budget_resource_group: `threshold_type` "Forecasted" is forecast, and "Actual", or none
       (the provider's default), is actual; `threshold` is always a percentage; `enabled` is true unless it is
       false; the emails are `contact_emails`.
@@ -72,7 +73,7 @@ def alerts(type_: str, after: dict[str, Any]) -> list[Alert]:
             kind: Kind = "forecast" if note.get("notification_type") == "FORECASTED" else "actual"
             percent = Decimal(str(note["threshold"]))
             if note.get("threshold_type") == "ABSOLUTE_VALUE":
-                percent = percent / Decimal(str(after["limit_amount"])) * 100
+                percent = percent * 100 / Decimal(str(after["limit_amount"]))
             emails = note.get("subscriber_email_addresses") or []
         else:
             if note.get("enabled") is False:
@@ -89,8 +90,8 @@ def alert_problems(address: str, found: list[Alert]) -> list[str]:
     - no actual alert: "<address> has no alert on actual spend."
     - no forecast alert: "<address> has no alert on forecast spend, so it warns only after the money is spent."
     - then, for each alert in order that reaches nobody in OWNERS: "<address>'s <kind> alert at <percent>% reaches
-      nobody at the firm; send it to Priya Shah or Tom Reid.", with <percent> written with no trailing zeros
-      (80, not 80.00; 62.5 stays 62.5)."""
+      nobody at the firm; send it to Priya Shah or Tom Reid.", with <percent> rounded to 2 decimal places, half
+      up, and written with no trailing zeros (80, not 80.00; 62.5 stays 62.5; 400 of a 520 limit is 76.92)."""
     problems = []
     if not any(alert.kind == "actual" for alert in found):
         problems.append(f"{address} has no alert on actual spend.")
@@ -98,7 +99,7 @@ def alert_problems(address: str, found: list[Alert]) -> list[str]:
         problems.append(f"{address} has no alert on forecast spend, so it warns only after the money is spent.")
     for alert in found:
         if not any(email in OWNERS for email in alert.emails):
-            percent = format(alert.percent.normalize(), "f")
+            percent = format(alert.percent.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP).normalize(), "f")
             problems.append(
                 f"{address}'s {alert.kind} alert at {percent}% reaches nobody at the firm; send it to Priya Shah or "
                 "Tom Reid."

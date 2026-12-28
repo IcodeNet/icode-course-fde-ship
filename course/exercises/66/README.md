@@ -19,7 +19,7 @@ A **runbook** is the list of the tasks that keep a service running, each written
 **Checked against the pipeline.** Deploys, rollbacks, rotations and restores run through the pipeline's own workflows (`deploy.yml`, `rollback.yml`, `rotate-secret.yml` and `restore.yml`, beside `main.py`), started by hand with GitHub's command-line tool. Its [manual for `gh workflow run`](https://cli.github.com/manual/gh_workflow_run) says "The given workflow file must support an `on.workflow_dispatch` trigger in order to be run in this way", and that inputs are given "Via `-f/--raw-field` or `-F/--field` flags", each as `key=value`. So `command_problems` splits the command as the shell would ([`shlex`](https://docs.python.org/3/library/shlex.html)), and for `gh workflow run <file>`:
 
 - the file must be one of the pipeline's workflows: `hotfix.yml` is not;
-- it must have `workflow_dispatch`, read by `dispatch_inputs` with pyyaml, as Module 2 reads workflows;
+- it must have `workflow_dispatch`, read by `dispatch_inputs` with the step's own YAML reader, `WorkflowLoader`: pyyaml's plain loader follows YAML 1.1, which reads `on`, `off`, `yes` and `no` as true or false, so an input named `on` would turn into `True`. `WorkflowLoader` takes only `true` and `false` as booleans, as GitHub does, so every input keeps its name;
 - every input the command gives must be one the workflow declares, so a typo such as `digets` is found;
 - and every input the workflow marks `required: true` must be given: the pilot's rollback leaves out `from`, the digest running now, which step 2.4's workflow checks before it rolls back.
 

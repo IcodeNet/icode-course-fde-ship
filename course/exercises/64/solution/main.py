@@ -61,7 +61,8 @@ def load(name: str = "months.json") -> dict[str, Any]:
 def forecast(so_far: list[Decimal], days_in_month: int) -> Decimal:
     """What the month is on course to cost: the average of the days so far, times the days in the month. A straight
     line, multiplied before it is divided so that a forecast on the line is exactly on it; Decimal("0") when there are
-    no days yet."""
+    no days yet. A division that does not come out exact is rounded to Decimal's 28 significant digits (its default
+    precision), far below a penny for any bill here."""
     if not so_far:
         return Decimal("0")
     return sum(so_far, Decimal("0")) * days_in_month / len(so_far)
