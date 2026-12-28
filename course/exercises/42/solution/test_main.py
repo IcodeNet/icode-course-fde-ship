@@ -127,13 +127,15 @@ def token(claims):
     return jwt.encode(body, KEY, algorithm="RS256")
 
 
-def call(method, path, claims=None):
+def call(method, path, claims=None, authorization=None):
     app = make_app(KEY.public_key())
 
     async def run():
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://intake.acme-law.example") as client:
             headers = {} if claims is None else {"Authorization": f"Bearer {token(claims)}"}
+            if authorization is not None:
+                headers = {"Authorization": authorization}
             return await client.request(method, path, headers=headers)
 
     return asyncio.run(run())
@@ -150,6 +152,11 @@ def test_the_service_answers_401_with_a_challenge_and_403_without_one():
     bad = call("GET", "/enquiries/E-1001", person("fee-earner", iss="https://login.example/someone-else/v2.0"))
     assert bad.status_code == 401
     assert bad.headers["www-authenticate"] == 'Bearer realm="acme-law-intake", error="invalid_token"'
+    # The scheme is matched in any case; another scheme is no bearer token, so it gets no error code.
+    lower = call("GET", "/enquiries/E-1001", authorization="bearer not-a-token")
+    assert lower.headers["www-authenticate"] == 'Bearer realm="acme-law-intake", error="invalid_token"'
+    basic = call("GET", "/enquiries/E-1001", authorization="Basic c3RhZmYtMTpwYXNzd29yZA==")
+    assert basic.status_code == 401 and basic.headers["www-authenticate"] == 'Bearer realm="acme-law-intake"'
     refused = call("POST", "/enquiries/E-1001/decision", person("fee-earner"))
     assert refused.status_code == 403 and "www-authenticate" not in refused.headers
     assert refused.json() == {"detail": NOT_ALLOWED}

@@ -160,6 +160,39 @@ def test_an_error_from_the_provider_names_only_its_code():
     assert str(caught.value) == "The identity provider refused the sign-in: access_denied."
 
 
+@pytest.mark.parametrize(
+    "code",
+    [
+        "invalid_request",
+        "unauthorized_client",
+        "access_denied",
+        "unsupported_response_type",
+        "invalid_scope",
+        "server_error",
+        "temporarily_unavailable",
+        "interaction_required",
+        "login_required",
+        "account_selection_required",
+        "consent_required",
+        "invalid_resource",
+    ],
+)
+def test_each_known_error_code_is_shown_by_name(code):
+    idp, pending, url, browser = started()
+    with pytest.raises(SignInError) as caught:
+        finish_sign_in(pending, {"state": query_of(url)["state"], "error": code}, browser, idp, now=1.0)
+    assert str(caught.value) == f"The identity provider refused the sign-in: {code}."
+
+
+def test_an_error_callback_from_another_browser_is_refused_for_the_browser():
+    # The browser is checked before the error, so a callback sent to the wrong browser says so, not the provider's code.
+    idp, pending, url, browser = started()
+    query = {"state": query_of(url)["state"], "error": "access_denied"}
+    with pytest.raises(SignInError, match="did not start in this browser"):
+        finish_sign_in(pending, query, "another-browser", idp, now=1.0)
+    assert pending == {}
+
+
 def test_an_error_with_a_state_that_did_not_start_here_is_refused_as_such():
     idp, pending, url, browser = started()
     with pytest.raises(SignInError, match="did not start here"):
