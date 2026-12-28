@@ -244,6 +244,8 @@ def test_the_deploy_step_itself_must_take_the_digest_and_name_no_tag():
     assert found({"run": f"echo {DIGEST}"}) == [missing]
     # A tag pinned by the digest after it is fine, and so is a deploy action's input.
     assert found({"run": f"./scripts/deploy.sh production intake:release@{DIGEST}"}) == []
+    ported = "localhost:5000/team/intake:1.4@sha256:" + "d" * 64
+    assert found({"env": {"DIGEST": DIGEST}, "run": f'./scripts/deploy.sh production "$DIGEST" {ported}'}) == []
     literal = "sha256:" + "a" * 64
     assert (
         found({"env": {"DIGEST": DIGEST}, "run": f'./scripts/deploy.sh production "$DIGEST" intake:release@{literal}'})

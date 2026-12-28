@@ -67,6 +67,7 @@ def test_a_gate_job_that_never_lets_the_gate_decide_is_refused():
         [{"run": "! python gate_exit.py report.json"}],
         [{"run": "true>/tmp/gate_exit.py"}],
         [{"run": "python gate_exit.py report.json\nexit 0"}],
+        [{"run": "python gate_exit.py\nexit 0"}],
         [],
     ):
         assert gate_problems(pipeline(**{"eval-gate": job("test", steps=steps)})) == [missing], steps

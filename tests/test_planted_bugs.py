@@ -946,7 +946,7 @@ PLANTED = [
         "28",
         "a second line after the gate counts as the gate",
         "(?:[ \\t]+[^\\n&|;!]*)?",
-        "(?:\\s+[^&|;!]*)?",
+        "(?:\\s+[^\\n&|;!]*)?",
     ),
     (
         "28",
