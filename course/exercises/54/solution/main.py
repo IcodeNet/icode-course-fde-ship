@@ -61,7 +61,8 @@ def ports(rule: dict[str, Any]) -> range:
     """The ports a TCP or every-protocol security group rule opens; ingress_problems never asks it about another
     protocol, whose `from_port` and `to_port` may be missing or mean something else (ICMP's message type and code).
     `ip_protocol` "-1" means every protocol, so every port, 0 to LAST_PORT; otherwise `from_port` to `to_port`, both
-    included. A TCP rule with no ports is not handled: AWS requires both for TCP, so a real plan never has one."""
+    included. A TCP rule whose ports are missing is not handled: a port that is not known until apply (taken from
+    another resource, say) is left out of the plan's `after` or set to null, and marked in `after_unknown`."""
     if str(rule.get("ip_protocol")) == "-1":
         return range(0, LAST_PORT + 1)
     return range(int(rule["from_port"]), int(rule["to_port"]) + 1)
