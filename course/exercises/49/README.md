@@ -42,7 +42,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 
 ```question
 id: recap-401-403
-prompt: Which answer does each caller get? A: no token. B: a token for the case management system. C: a valid token, without the supervisor role, asking to accept a matter.
+prompt: "Which answer does each caller get? A: no token. B: a token for the case management system. C: a valid token, without the supervisor role, asking to accept a matter."
 options:
   - A 401, B 403, C 403
   - A 401, B 401, C 403

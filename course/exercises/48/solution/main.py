@@ -86,15 +86,17 @@ def record(
         if name not in Enquiry.model_fields or name == "number":
             raise ValueError(f"{name} is not a field of an enquiry.")
     prev = log[-1].hash if log else GENESIS
-    fields = {
-        "position": len(log) + 1,
-        "at": at.astimezone(UTC).isoformat(),
-        "who": who,
-        "action": action,
-        "enquiry": enquiry.number,
-        "fields": list(changed),
-    }
-    entry = Entry(**{**fields, "at": at.astimezone(UTC)}, prev=prev, hash=entry_hash(fields, prev))
+    draft = Entry(
+        position=len(log) + 1,
+        at=at.astimezone(UTC),
+        who=who,
+        action=action,
+        enquiry=enquiry.number,
+        fields=tuple(changed),
+        prev=prev,
+        hash="",
+    )
+    entry = draft.model_copy(update={"hash": entry_hash(body(draft), prev)})
     log.append(entry)
     return entry
 

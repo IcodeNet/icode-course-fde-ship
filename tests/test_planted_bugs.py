@@ -1112,8 +1112,8 @@ PLANTED = [
     (
         "48",
         "the changed values are written into the log",
-        '        "fields": list(changed),',
-        '        "fields": [f"{name}={getattr(enquiry, name)}" for name in changed],',
+        "        fields=tuple(changed),",
+        '        fields=tuple(f"{name}={getattr(enquiry, name)}" for name in changed),',
     ),
     (
         "48",
