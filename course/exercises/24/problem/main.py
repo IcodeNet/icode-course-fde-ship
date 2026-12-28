@@ -59,10 +59,6 @@ SPLIT_STRING = frozenset({"-S", "--split-string"})
 # The shell's own words that come before a command on the same line: `then ./deploy.sh …` and `{ ./deploy.sh …; }`
 # run deploy.sh. ( is cut at in `commands`, so it never starts a word.
 SHELL_WORDS = frozenset({"if", "then", "elif", "else", "while", "until", "do", "!", "{"})
-# A heredoc: `<<EOF` (or <<-EOF, <<'EOF', <<"EOF"), then lines that the command reads as its input, up to a line
-# `EOF`. Its word starts with a letter or _, so `1 << 2`, a shift in arithmetic, is not one, and nor is `<<<`, a
-# one-line string. The lines are text to the shell, and the check does not read them (see has_heredoc).
-HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*['\"]?[A-Za-z_]")
 
 
 class Deploy(BaseModel):
@@ -278,35 +274,22 @@ def reads_digest(command: str, step: dict[str, Any]) -> bool:
     )
 
 
-def has_heredoc(run: str) -> bool:
-    """True when a `run` holds a heredoc (HEREDOC) where the shell reads it: outside quotes and comments."""
-    return any(HEREDOC.search(re.sub(r'"[^"]*"', '"_"', shell_text(command))) for command in commands(run))
-
-
 def deploys(step: dict[str, Any]) -> bool:
     """True when a step deploys: it uses an action with DEPLOY_ACTION in its name (without its ref), a command of its
-    `run` runs the deploy program (deploys_with), or its `run` holds a heredoc and names DEPLOY_PROGRAM anywhere, as
-    in `bash <<EOF` with ./deploy.sh on the lines after it."""
+    `run` runs the deploy program (deploys_with)."""
     action = str(step.get("uses", "")).rpartition("@")[0]
     if DEPLOY_ACTION.search(action):
         return True
-    run = str(step.get("run", ""))
-    if has_heredoc(run) and DEPLOY_PROGRAM in run:
-        return True
-    return any(deploys_with(command) for command in commands(run))
+    return any(deploys_with(command) for command in commands(str(step.get("run", ""))))
 
 
 def uses_digest(step: dict[str, Any]) -> bool:
     """True when a step that deploys hands it the built digest: one of its `with` values holds BUILT_DIGEST (a deploy
     action's input); or every command of its `run` that runs the deploy program reads the digest (reads_digest). A
-    digest echoed by another command, in a comment, or by another step does not count. A `run` with a heredoc is
-    not read, so it never counts."""
+    digest echoed by another command, in a comment, or by another step does not count."""
     if any(BUILT_DIGEST.search(str(value)) for value in (step.get("with") or {}).values()):
         return True
-    run = str(step.get("run", ""))
-    if has_heredoc(run):
-        return False
-    deploying = [command for command in commands(run) if deploys_with(command)]
+    deploying = [command for command in commands(str(step.get("run", ""))) if deploys_with(command)]
     return bool(deploying) and all(reads_digest(command, step) for command in deploying)
 
 

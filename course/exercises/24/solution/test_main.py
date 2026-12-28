@@ -411,31 +411,6 @@ def test_deploy_sh_after_then_or_in_brackets_on_one_line_is_still_the_deploy():
         assert found(run) == missing, run
 
 
-def test_a_step_with_a_heredoc_that_names_deploy_sh_is_refused():
-    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
-    good = {"env": {"DIGEST": DIGEST}, "run": './scripts/deploy.sh production "$DIGEST"'}
-
-    def found(*steps):
-        live = job(*steps, environment="production", needs=["build", "stage"])
-        return promotion_problems(pipeline(stage=staging, live=live))
-
-    missing = ["live does not deploy needs.build.outputs.digest."]
-    heredoc = {"env": {"DIGEST": DIGEST}, "run": 'bash <<EOF\n./scripts/deploy.sh production "$DIGEST"\nEOF'}
-    assert found(heredoc) == missing
-    assert found({**heredoc, "run": heredoc["run"].replace("<<EOF", '<<"EOF"')}) == missing
-    assert found({"run": "bash <<'EOF'\nsh ./scripts/deploy.sh production \"$IMAGE\"\nEOF"}, good) == missing
-    # A heredoc in a step that does not name deploy.sh, and <<< or << in quotes, are not read as one.
-    assert found({"run": "cat <<EOF > notes.txt\nRelease notes\nEOF"}, good) == []
-    for run in (
-        './scripts/deploy.sh production "$DIGEST" <<< yes',
-        'echo "<<EOF"; ./scripts/deploy.sh production "$DIGEST"',
-        './scripts/deploy.sh production "$DIGEST" "notes <<EOF"',
-        # << in arithmetic is a shift, not a heredoc.
-        '(( n = 1 << 2 )); ./scripts/deploy.sh production "$DIGEST"',
-    ):
-        assert found({"env": {"DIGEST": DIGEST}, "run": run}) == [], run
-
-
 def test_the_shell_s_quotes_escapes_and_expansions_are_read_as_the_shell_reads_them():
     staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
 

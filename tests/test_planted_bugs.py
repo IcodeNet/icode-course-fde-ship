@@ -807,30 +807,6 @@ PLANTED = [
     ),
     (
         "24",
-        "a shift in arithmetic is read as a heredoc",
-        """HEREDOC = re.compile(r"(?<!<)<<-?[ \\t]*['\\"]?[A-Za-z_]")""",
-        'HEREDOC = re.compile(r"(?<!<)<<(?!<)")',
-    ),
-    (
-        "24",
-        "a heredoc whose word is in double quotes is missed",
-        """'"_"'""",
-        """'""'""",
-    ),
-    (
-        "24",
-        "a heredoc's lines are read as commands",
-        "    if has_heredoc(run):\n        return False\n",
-        "",
-    ),
-    (
-        "24",
-        "a heredoc step that names deploy.sh counts only when deploy.sh is a command's program",
-        "    if has_heredoc(run) and DEPLOY_PROGRAM in run:\n        return True\n",
-        "",
-    ),
-    (
-        "24",
         "a comment is read as part of the command",
         '        elif char == "#" and',
         "        elif False and",
