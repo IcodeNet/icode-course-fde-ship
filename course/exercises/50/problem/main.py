@@ -16,6 +16,9 @@ HERE = Path(__file__).parent
 KINDS = ("create", "update", "replace", "delete")
 # The resource types that hold the firm's data in a database: destroying one loses the data in it.
 DATABASES = frozenset({"aws_db_instance", "aws_rds_cluster", "azurerm_postgresql_flexible_server"})
+# The setting that makes a new database restored from backups to a point in time. Written into the live database's
+# resource, it forces Terraform to replace that database with the restored one.
+RESTORE = "restore_to_point_in_time"
 
 
 def load(name: str) -> dict[str, Any]:
@@ -50,9 +53,12 @@ def destroy_problems(plan: dict[str, Any]) -> list[str]:
 
     For each managed resource of a type in DATABASES, in the plan's order:
     - a delete: "<address> would be destroyed, and the data in it with it."
-    - a replace: "<address> would be destroyed and created again, empty, because <paths> cannot change in place.",
-      where <paths> are the change's `replace_paths`, each path's parts joined by "." and the paths by ", "; with
-      no replace_paths: "<address> would be destroyed and created again, empty."
+    - a replace forced by RESTORE (a point-in-time restore written into the live database): "<address> would be
+      destroyed and replaced by a new database restored from its backups, losing everything written since the
+      restore time; restore into a new instance instead."
+    - any other replace: "<address> would be destroyed and created again, empty, because <paths> cannot change in
+      place.", where <paths> are the change's `replace_paths`, each path's parts joined by "." and the paths by
+      ", "; with no replace_paths: "<address> would be destroyed and created again, empty."
     """
     raise NotImplementedError("Not implemented: destroy_problems")
 

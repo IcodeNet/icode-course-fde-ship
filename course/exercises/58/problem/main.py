@@ -91,7 +91,8 @@ def encryption_problems(plan: dict[str, Any]) -> list[str]:
 
 def deletion_date(decided_at: datetime) -> date:
     """The UK calendar day an enquiry decided at `decided_at` is deleted on: the UK date of the decision, plus
-    RETENTION_DAYS days."""
+    RETENTION_DAYS days. `decided_at` must be aware (have a time zone), or the computer's own zone would be guessed:
+    ValueError("decided_at has no time zone") otherwise."""
     raise NotImplementedError("Not implemented: deletion_date")
 
 

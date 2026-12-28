@@ -112,6 +112,11 @@ def test_the_deletion_date_counts_from_the_uk_date_of_the_decision():
     assert deletion_date(datetime(2027, 7, 1, 8, 30, tzinfo=timezone(timedelta(hours=9)))) == date(2027, 7, 31)
 
 
+def test_a_decision_time_with_no_time_zone_is_refused():
+    with pytest.raises(ValueError, match="decided_at has no time zone"):
+        deletion_date(datetime(2027, 6, 30, 23, 30))
+
+
 # due_for_deletion: declined enquiries only, on UK days, and never the audit log.
 
 

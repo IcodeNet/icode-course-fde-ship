@@ -62,6 +62,8 @@ def allow_list_problems(plan: dict[str, Any]) -> list[str]:
     - `generated_rules_type` is not "ALLOWLIST": "<address> is a <type>, not an allow-list: everything it does not
       name gets through."
     - "TLS_SNI" is not in `target_types`: "<address> does not check HTTPS by its server name (TLS_SNI)."
+    - "HTTP_HOST" is in `target_types`: "<address> also allows plain HTTP to its hosts (HTTP_HOST); the service sends
+      HTTPS only."
     - for each target, in order, the first that applies:
       - it starts with "." or holds "*": "<address> allows <target>, a wildcard that matches every name under it."
       - its host (host_of) is not in ALLOW: "<address> allows <target>, which is not on the firm's list."
@@ -78,6 +80,8 @@ def allow_list_problems(plan: dict[str, Any]) -> list[str]:
             problems.append(f"{address} is a {kind}, not an allow-list: everything it does not name gets through.")
         if "TLS_SNI" not in (found.get("target_types") or []):
             problems.append(f"{address} does not check HTTPS by its server name (TLS_SNI).")
+        if "HTTP_HOST" in (found.get("target_types") or []):
+            problems.append(f"{address} also allows plain HTTP to its hosts (HTTP_HOST); the service sends HTTPS only.")
         for target in found.get("targets") or []:
             if target.startswith(".") or "*" in target:
                 problems.append(f"{address} allows {target}, a wildcard that matches every name under it.")
@@ -88,17 +92,26 @@ def allow_list_problems(plan: dict[str, Any]) -> list[str]:
 
 def egress_problems(plan: dict[str, Any]) -> list[str]:
     """What the plan's outbound rules (aws_vpc_security_group_egress_rule) open beyond HTTPS. For each rule with an
-    address range (`cidr_ipv4` or `cidr_ipv6`), in the plan's order: `ip_protocol` "-1" (every protocol and port),
-    or a port range that is not HTTPS_PORT alone: "<address> lets the service send to <cidr> on <what>; open port
-    443 only.", where <what> is "every port", "port N" or "ports N to M". A rule to another security group (such as
-    the database's, on 5432) has no range here and is not checked."""
+    address range (`cidr_ipv4` or `cidr_ipv6`), in the plan's order, the first that applies:
+    - `ip_protocol` "-1" (every protocol and port): "<address> lets the service send to <cidr> on every port; open
+      port 443 only."
+    - a protocol other than TCP ("tcp" or its number, "6"), whose ports are not read (UDP on 443 is not HTTPS, and a
+      protocol such as GRE, "47", has no ports): "<address> lets the service send <protocol> to <cidr>; send TCP on
+      port 443 only."
+    - TCP on a port range that is not HTTPS_PORT alone: "<address> lets the service send to <cidr> on <what>; open
+      port 443 only.", where <what> is "port N" or "ports N to M".
+    A rule to another security group (such as the database's, on 5432) has no range here and is not checked."""
     problems = []
     for address, rule in in_plan(plan, "aws_vpc_security_group_egress_rule"):
         cidr = rule.get("cidr_ipv4") or rule.get("cidr_ipv6")
         if not cidr:
             continue
-        if str(rule.get("ip_protocol")) == "-1":
+        protocol = str(rule.get("ip_protocol")).lower()
+        if protocol == "-1":
             what = "every port"
+        elif protocol not in ("tcp", "6"):
+            problems.append(f"{address} lets the service send {protocol} to {cidr}; send TCP on port 443 only.")
+            continue
         else:
             low, high = int(rule["from_port"]), int(rule["to_port"])
             if low == high == HTTPS_PORT:

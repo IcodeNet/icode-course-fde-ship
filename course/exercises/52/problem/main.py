@@ -66,8 +66,8 @@ def residency_problems(plan: dict[str, Any], decisions: dict[str, str]) -> list[
     - a model deployment (MODEL_DEPLOYMENTS): its model_problem, if any. Its region is its account's.
     - a global service (GLOBAL_TYPES) with no entry in `decisions` (address to the decision someone recorded):
       "<address> is a global service with no region; record a decision on whether it may hold client data."
-    - any other resource with no region (resource_regions is empty): "<address> has no region of its own; set
-      its region or location."
+    - any other resource with no `region` or `location` of its own, whatever copies it lists: "<address> has no
+      region of its own; set its region or location."
     - for each of its regions not in UK_REGIONS: "<address> keeps data in <region>, outside the UK."
     """
     raise NotImplementedError("Not implemented: residency_problems")

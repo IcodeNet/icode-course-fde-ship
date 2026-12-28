@@ -96,8 +96,8 @@ def test_the_weeks_plan_destroys_no_database():
 
 def test_the_restore_plan_replaces_the_database_and_says_why():
     assert destroy_problems(load("plan-restore.json")) == [
-        "aws_db_instance.intake would be destroyed and created again, empty, because restore_to_point_in_time "
-        "cannot change in place."
+        "aws_db_instance.intake would be destroyed and replaced by a new database restored from its backups, losing "
+        "everything written since the restore time; restore into a new instance instead."
     ]
 
 

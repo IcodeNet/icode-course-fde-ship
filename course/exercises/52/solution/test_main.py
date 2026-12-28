@@ -116,6 +116,13 @@ def test_a_resource_with_no_region_of_its_own_is_named():
     assert found == ["aws_db_instance.intake has no region of its own; set its region or location."]
 
 
+def test_a_table_with_replicas_but_no_region_of_its_own_is_named():
+    table = {"replica": [{"region_name": "eu-west-2"}]}
+    assert residency_problems(plan(resource("aws_dynamodb_table.sessions", table)), {}) == [
+        "aws_dynamodb_table.sessions has no region of its own; set its region or location."
+    ]
+
+
 def test_a_global_service_needs_a_recorded_decision():
     role = resource("aws_iam_role.intake_task", {"name": "acme-law-intake-task"})
     assert residency_problems(plan(role), DECIDED) == []

@@ -21,7 +21,7 @@ def plan(*resources):
     return {"resource_changes": list(resources)}
 
 
-def firewall(targets, kind="ALLOWLIST", types=("TLS_SNI", "HTTP_HOST"), name="egress"):
+def firewall(targets, kind="ALLOWLIST", types=("TLS_SNI",), name="egress"):
     found = {"generated_rules_type": kind, "target_types": list(types), "targets": list(targets)}
     after = {"rule_group": [{"rules_source": [{"rules_source_list": [found]}]}]}
     return resource(f"aws_networkfirewall_rule_group.{name}", after)
@@ -82,7 +82,16 @@ def test_a_list_that_is_not_an_allow_list_lets_everything_else_through(kind):
 
 def test_https_must_be_checked_by_server_name():
     assert allow_list_problems(plan(firewall([MODEL], types=("HTTP_HOST",)))) == [
-        "aws_networkfirewall_rule_group.egress does not check HTTPS by its server name (TLS_SNI)."
+        "aws_networkfirewall_rule_group.egress does not check HTTPS by its server name (TLS_SNI).",
+        "aws_networkfirewall_rule_group.egress also allows plain HTTP to its hosts (HTTP_HOST); the service sends "
+        "HTTPS only.",
+    ]
+
+
+def test_plain_http_is_not_allowed_to_the_hosts():
+    assert allow_list_problems(plan(firewall([MODEL], types=("TLS_SNI", "HTTP_HOST")))) == [
+        "aws_networkfirewall_rule_group.egress also allows plain HTTP to its hosts (HTTP_HOST); the service sends "
+        "HTTPS only."
     ]
 
 
@@ -104,11 +113,17 @@ def test_the_firms_outbound_rules_open_https_only():
 
 def test_other_ports_and_every_port_are_named():
     found = egress_problems(
-        plan(egress("all", proto="-1"), egress("dns", frm=53, to=53, proto="udp"), egress("high", "::/0", 1024, 65535))
+        plan(
+            egress("all", proto="-1"),
+            egress("dns", frm=53, to=53, proto="udp"),
+            egress("smtp", frm=25, to=25),
+            egress("high", "::/0", 1024, 65535),
+        )
     )
     assert found == [
         "aws_vpc_security_group_egress_rule.all lets the service send to 0.0.0.0/0 on every port; open port 443 only.",
-        "aws_vpc_security_group_egress_rule.dns lets the service send to 0.0.0.0/0 on port 53; open port 443 only.",
+        "aws_vpc_security_group_egress_rule.dns lets the service send udp to 0.0.0.0/0; send TCP on port 443 only.",
+        "aws_vpc_security_group_egress_rule.smtp lets the service send to 0.0.0.0/0 on port 25; open port 443 only.",
         "aws_vpc_security_group_egress_rule.high lets the service send to ::/0 on ports 1024 to 65535; open port 443 "
         "only.",
     ]
@@ -118,6 +133,15 @@ def test_minus_one_is_every_port_whatever_ports_it_names():
     found = egress_problems(plan(egress("odd", proto="-1", from_port=443, to_port=443)))
     assert found == [
         "aws_vpc_security_group_egress_rule.odd lets the service send to 0.0.0.0/0 on every port; open port 443 only."
+    ]
+
+
+def test_only_tcp_on_443_passes():
+    assert egress_problems(plan(egress("https"), egress("tcp_number", proto="6"))) == []
+    found = egress_problems(plan(egress("quic", proto="udp"), egress("gre", proto="47", from_port=None, to_port=None)))
+    assert found == [
+        "aws_vpc_security_group_egress_rule.quic lets the service send udp to 0.0.0.0/0; send TCP on port 443 only.",
+        "aws_vpc_security_group_egress_rule.gre lets the service send 47 to 0.0.0.0/0; send TCP on port 443 only.",
     ]
 
 

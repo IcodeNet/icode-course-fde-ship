@@ -27,8 +27,7 @@
                     {
                       "generated_rules_type": "ALLOWLIST",
                       "target_types": [
-                        "TLS_SNI",
-                        "HTTP_HOST"
+                        "TLS_SNI"
                       ],
                       "targets": [
                         "db.acme-law.example",

@@ -7,11 +7,11 @@ import pytest
 from main import LAST_PORT, VPC_ENDPOINT, exposure_problems, ingress_problems, load, ports, way_in
 
 
-def resource(address, after, actions=("create",)):
+def resource(address, after, actions=("create",), type_=None):
     return {
         "address": address,
         "mode": "managed",
-        "type": address.split(".")[-2],
+        "type": type_ or address.split(".")[-2],
         "change": {"actions": list(actions), "after": after},
     }
 
@@ -31,9 +31,19 @@ def rule(name, cidr=None, frm=443, to=443, proto="tcp", **extra):
     return resource(f"aws_vpc_security_group_ingress_rule.{name}", after)
 
 
-def policy(effect="Deny", principal="*", action="s3:*", endpoint=VPC_ENDPOINT, operator="StringNotEquals"):
-    statement = {"Effect": effect, "Principal": principal, "Action": action, "Resource": ["arn:aws:s3:::b/*"]}
+BUCKET = ["arn:aws:s3:::acme-law-documents", "arn:aws:s3:::acme-law-documents/*"]
+
+
+def policy(
+    effect="Deny", principal="*", action="s3:*", endpoint=VPC_ENDPOINT, operator="StringNotEquals", resource=None
+):
+    statement = {"Effect": effect, "Principal": principal, "Action": action, "Resource": resource or BUCKET}
     statement["Condition"] = {operator: {"aws:SourceVpce": endpoint}}
+    return json.dumps({"Version": "2012-10-17", "Statement": [statement]})
+
+
+def policy_with(condition):
+    statement = {"Effect": "Deny", "Principal": "*", "Action": "s3:*", "Resource": BUCKET, "Condition": condition}
     return json.dumps({"Version": "2012-10-17", "Statement": [statement]})
 
 
@@ -164,6 +174,12 @@ def test_the_pilots_plan_is_public():
     ]
 
 
+def test_the_type_is_read_from_the_plan_not_from_the_address():
+    address = 'aws_instance.service["intake.example"]'
+    found = exposure_problems(plan(resource(address, {"associate_public_ip_address": True}, type_="aws_instance")))
+    assert found == [f"{address} has a public address (associate_public_ip_address is true)."]
+
+
 def test_each_public_setting_and_type_is_named():
     found = exposure_problems(
         plan(
@@ -197,11 +213,19 @@ def test_the_bucket_policy_must_deny_everything_not_through_the_endpoint():
         policy(endpoint="vpce-0ffffffffffffffff"),
         policy(operator="StringEquals"),
         json.dumps({"Version": "2012-10-17", "Statement": []}),
+        # A Deny on one object, or on another bucket, leaves the rest of this bucket open.
+        policy(resource="arn:aws:s3:::acme-law-documents/contract.pdf"),
+        policy(resource=["arn:aws:s3:::acme-law-documents/*"]),
+        policy(resource=["arn:aws:s3:::acme-law-exports", "arn:aws:s3:::acme-law-exports/*"]),
+        # Another condition is ANDed with the endpoint's, so it narrows the Deny: here to plain HTTP only.
+        policy_with({"StringNotEquals": {"aws:SourceVpce": VPC_ENDPOINT}, "Bool": {"aws:SecureTransport": "false"}}),
+        policy_with({"StringNotEquals": {"aws:SourceVpce": VPC_ENDPOINT, "aws:SourceIp": "192.0.2.44"}}),
     ):
         assert exposure_problems(plan(*bucket_with(text))) == [wrong], text
 
 
 def test_a_policy_for_another_bucket_does_not_cover_this_one():
-    other = resource("aws_s3_bucket_policy.exports", {"bucket": "acme-law-exports", "policy": policy()})
+    exports = ["arn:aws:s3:::acme-law-exports", "arn:aws:s3:::acme-law-exports/*"]
+    other = resource("aws_s3_bucket_policy.exports", {"bucket": "acme-law-exports", "policy": policy(resource=exports)})
     found = exposure_problems(plan(resource("aws_s3_bucket.documents", {"bucket": "acme-law-documents"}), other))
     assert found == ["aws_s3_bucket.documents has no bucket policy; limit it to the firm's VPC endpoint."]

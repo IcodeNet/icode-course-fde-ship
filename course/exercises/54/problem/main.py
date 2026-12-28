@@ -46,11 +46,12 @@ def load(name: str) -> dict[str, Any]:
     return plan
 
 
-def in_plan(plan: dict[str, Any], *types: str) -> list[tuple[str, dict[str, Any]]]:
-    """(address, settings after the plan) for each managed resource of one of `types` that the plan leaves in place,
-    in the plan's order."""
+def in_plan(plan: dict[str, Any], *types: str) -> list[tuple[str, str, dict[str, Any]]]:
+    """(address, type, settings after the plan) for each managed resource of one of `types` that the plan leaves in
+    place, in the plan's order. The type is the plan's own `type`: an address can hold dots in its index, as in
+    aws_instance.service["intake.example"]."""
     return [
-        (change["address"], change["change"]["after"])
+        (change["address"], change["type"], change["change"]["after"])
         for change in plan.get("resource_changes") or []
         if change.get("mode") == "managed" and change.get("type") in types and change["change"].get("after") is not None
     ]
@@ -81,18 +82,23 @@ def ingress_problems(plan: dict[str, Any]) -> list[str]:
     raise NotImplementedError("Not implemented: ingress_problems")
 
 
-def denies_all_but_endpoint(policy: str) -> bool:
+def denies_all_but_endpoint(policy: str, bucket: str) -> bool:
     """True when an S3 bucket policy (JSON text) has a statement that denies every action (s3:*) to every principal
-    ("*") unless the request comes through VPC_ENDPOINT: Condition StringNotEquals aws:SourceVpce."""
+    ("*"), on the bucket and every object in it (Resource holds arn:aws:s3:::<bucket> and arn:aws:s3:::<bucket>/*),
+    unless the request comes through VPC_ENDPOINT. Its Condition must be exactly StringNotEquals aws:SourceVpce:
+    any other condition is ANDed with it, so it would narrow the Deny and let more requests through."""
     document = json.loads(policy)
     statements = document.get("Statement") or []
+    wanted = {f"arn:aws:s3:::{bucket}", f"arn:aws:s3:::{bucket}/*"}
     for statement in statements if isinstance(statements, list) else [statements]:
-        condition = (statement.get("Condition") or {}).get("StringNotEquals") or {}
+        resources = statement.get("Resource") or []
+        named = {resources} if isinstance(resources, str) else set(resources)
         if (
             statement.get("Effect") == "Deny"
             and statement.get("Principal") == "*"
             and statement.get("Action") in ("s3:*", ["s3:*"])
-            and condition.get("aws:SourceVpce") == VPC_ENDPOINT
+            and wanted <= named
+            and statement.get("Condition") == {"StringNotEquals": {"aws:SourceVpce": VPC_ENDPOINT}}
         ):
             return True
     return False
@@ -107,7 +113,8 @@ def exposure_problems(plan: dict[str, Any]) -> list[str]:
     3. For each aws_s3_bucket_public_access_block without all of BLOCK_SETTINGS true: "<address> leaves <the
        settings not true, joined by ", "> off, so the bucket can be made public."
     4. For each aws_s3_bucket_policy that does not deny every request but those through the firm's VPC endpoint
-       (denies_all_but_endpoint): "<address> does not limit the bucket to the firm's VPC endpoint."
+       (denies_all_but_endpoint, for the policy's `bucket`): "<address> does not limit the bucket to the firm's VPC
+       endpoint."
     5. For each aws_s3_bucket that no aws_s3_bucket_policy in the plan names (by its `bucket`): "<address> has no
        bucket policy; limit it to the firm's VPC endpoint."
     """

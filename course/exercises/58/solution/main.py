@@ -113,7 +113,10 @@ def encryption_problems(plan: dict[str, Any]) -> list[str]:
 
 def deletion_date(decided_at: datetime) -> date:
     """The UK calendar day an enquiry decided at `decided_at` is deleted on: the UK date of the decision, plus
-    RETENTION_DAYS days."""
+    RETENTION_DAYS days. `decided_at` must be aware (have a time zone), or the computer's own zone would be guessed:
+    ValueError("decided_at has no time zone") otherwise."""
+    if decided_at.tzinfo is None or decided_at.utcoffset() is None:
+        raise ValueError("decided_at has no time zone")
     return decided_at.astimezone(UK).date() + timedelta(days=RETENTION_DAYS)
 
 

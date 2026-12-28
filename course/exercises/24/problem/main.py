@@ -210,8 +210,9 @@ def program(command: str) -> str:
     """The program a command runs, as the shell reads words (quotes taken off): its first word after any SHELL_WORDS,
     any NAME=value settings and any WRAPPERS with their options (an option in VALUE_OPTIONS with the word after it),
     and env's own settings, or "" when there is none. After env's -S, the word after it is split into words, which
-    come first: `env -S "./deploy.sh production" "$DIGEST"` runs ./deploy.sh. Only an unquoted or double-quoted
-    value of -S is read as env reads it: inside single quotes env itself reads the value differently."""
+    come first: `env -S "./deploy.sh production" "$DIGEST"` runs ./deploy.sh. Only a value of words with plain
+    spaces between them, unquoted or in double quotes and with no backslash escapes, is read as GNU env reads it:
+    env reads single quotes and escapes such as \\_ inside the value its own way."""
     words = split(command)
     wrapper = ""
     while words:

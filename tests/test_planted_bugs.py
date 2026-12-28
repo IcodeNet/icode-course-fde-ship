@@ -1694,6 +1694,48 @@ PLANTED = [
         "            pass\n",
     ),
     (
+        "50",
+        "a restore read as an empty replace",
+        '        elif what == "replace" and [RESTORE] in (change["change"].get("replace_paths") or []):',
+        "        elif False:",
+    ),
+    (
+        "52",
+        "a table with replicas but no region of its own passes",
+        '            if not (after.get("region") or after.get("location")):',
+        "            if not regions:",
+    ),
+    (
+        "54",
+        "a condition that narrows the Deny passes",
+        '            and statement.get("Condition") == {"StringNotEquals": {"aws:SourceVpce": VPC_ENDPOINT}}',
+        '            and (statement.get("Condition") or {}).get("StringNotEquals", {}).get("aws:SourceVpce") == VPC_ENDPOINT',
+    ),
+    (
+        "54",
+        "a Deny on one object passes for the whole bucket",
+        "            and wanted <= named\n",
+        "",
+    ),
+    (
+        "56",
+        "plain HTTP allowed to the hosts",
+        '        if "HTTP_HOST" in (found.get("target_types") or []):',
+        "        if False:",
+    ),
+    (
+        "56",
+        "UDP on 443 passes as HTTPS",
+        '        elif protocol not in ("tcp", "6"):',
+        "        elif False:",
+    ),
+    (
+        "58",
+        "a decision time with no time zone is read in the computer's zone",
+        '    if decided_at.tzinfo is None or decided_at.utcoffset() is None:\n        raise ValueError("decided_at has no time zone")\n',
+        "",
+    ),
+    (
         "56",
         "a wildcard host allowed",
         '            if target.startswith(".") or "*" in target:',
@@ -1732,8 +1774,8 @@ PLANTED = [
     (
         "56",
         "an outbound rule on every protocol passes",
-        '        if str(rule.get("ip_protocol")) == "-1":\n            what = "every port"\n',
-        '        if str(rule.get("ip_protocol")) == "-1":\n            continue\n',
+        '        if protocol == "-1":\n            what = "every port"\n',
+        '        if protocol == "-1":\n            continue\n',
     ),
     (
         "56",
