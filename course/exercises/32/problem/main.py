@@ -7,6 +7,7 @@ account, no provider and no network. Run it with `python main.py`.
 
 import os
 import secrets
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -75,13 +76,14 @@ class Instance:
         return self.key
 
 
-def start_rotation(client: Any, name: str, new_value: str) -> str:
-    """Rotation's first step (createSecret): store `new_value` as the AWSPENDING version of `name`, and return its
-    version id.
+def start_rotation(client: Any, name: str, make_value: Callable[[], str]) -> str:
+    """Rotation's first step (createSecret): make a new value with `make_value`, store it as the AWSPENDING version
+    of `name`, and return its version id.
 
     When a version already has AWSPENDING and not AWSCURRENT, a rotation is already in progress: return that version's
-    id and store nothing, so running the step twice never makes a second pending version. (After a finished rotation,
-    AWSPENDING may stay on the current version; that one does not count.)
+    id, and neither call `make_value` nor store anything. So running the step twice never makes a second key at the
+    provider, nor a second pending version. (After a finished rotation, AWSPENDING may stay on the current version;
+    that one does not count.)
     """
     raise NotImplementedError("Not implemented: start_rotation")
 
@@ -126,7 +128,7 @@ def demo() -> None:
         for minute in range(15):
             now = start + timedelta(minutes=minute)
             if now == start + timedelta(minutes=1):
-                start_rotation(client, NAME, provider.create_key())
+                start_rotation(client, NAME, provider.create_key)
             if now == switched:
                 finish_rotation(client, NAME)
             if revoke_refusal(switched, now, ttl, provider.last_used.get(old)) is None and old in provider.valid:

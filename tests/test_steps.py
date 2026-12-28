@@ -91,7 +91,7 @@ LEARNER_FUNCTIONS = {
     "28": ["gate_problems", "simulate", "deploy_refusal"],
     "30": ["fetch", "cached", "load_secrets", "child_environment"],
     "32": ["start_rotation", "finish_rotation", "revoke_refusal"],
-    "34": ["uk_phone", "redact", "scrub"],
+    "34": ["uk_phone", "phones", "redact", "scrub"],
     "36": ["commits_in", "scan_commits", "allowlist_problems", "gate"],
 }
 

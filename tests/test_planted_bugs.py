@@ -845,6 +845,54 @@ PLANTED = [
         'PIECE = r"\\$\\$|\\$\\{[^}]*\\}|\\$(?!\\{)"',
         'PIECE = r"\\$\\$|\\$\\{[^}]*\\}"',
     ),
+    (
+        "30",
+        "a stale secret is served when the store fails",
+        "    cache[name] = fetch(client, name, now)\n    return cache[name]",
+        "    try:\n        cache[name] = fetch(client, name, now)\n    except SecretMissing:\n        if kept is None:\n            raise\n    return cache[name]",
+    ),
+    (
+        "30",
+        "an unreachable store is not turned into a missing secret",
+        '    except BotoCoreError as error:\n        raise SecretMissing(f"{name} could not be read: {type(error).__name__}.") from None\n',
+        "",
+    ),
+    (
+        "32",
+        "AWSPENDING is removed with a separate call",
+        '    client.update_secret_version_stage(\n        SecretId=name, VersionStage="AWSCURRENT", MoveToVersionId=pending[0], RemoveFromVersionId=current[0]\n    )\n',
+        '    client.update_secret_version_stage(\n        SecretId=name, VersionStage="AWSCURRENT", MoveToVersionId=pending[0], RemoveFromVersionId=current[0]\n    )\n    client.update_secret_version_stage(SecretId=name, VersionStage="AWSPENDING", RemoveFromVersionId=pending[0])\n',
+    ),
+    (
+        "32",
+        "a retry asks the provider for another key",
+        "    for version, labels in stages(client, name).items():\n",
+        "    new_value = make_value()\n    for version, labels in stages(client, name).items():\n",
+    ),
+    (
+        "34",
+        "the stack is not redacted",
+        "        record.stack_info = redact(record.stack_info, secrets, names)",
+        "        pass",
+    ),
+    (
+        "34",
+        "a phone number beside other figures is left whole",
+        "    if uk_phone(found):\n        return PHONE\n",
+        "    return PHONE if uk_phone(found) else found\n",
+    ),
+    (
+        "34",
+        "arguments that do not fit the message fail the request",
+        '    try:\n        message = record.getMessage()\n    except (TypeError, ValueError):\n        message = f"{record.msg} [log arguments that did not fit were dropped]"\n',
+        "    message = record.getMessage()\n",
+    ),
+    (
+        "36",
+        "a SHA with text after it counts as a commit",
+        "        if not FULL_SHA.fullmatch(sha):",
+        "        if not FULL_SHA.match(sha):",
+    ),
 ]
 
 

@@ -5,6 +5,8 @@ import io
 import logging
 from urllib.parse import quote
 
+import pytest
+
 from main import EMAIL, NAME, PHONE, SECRET, logger_to, redact, scrub, uk_phone
 
 KEY = "sk-test-invented-model-key"
@@ -73,6 +75,13 @@ def test_uk_phone_numbers_are_replaced_however_they_are_written():
     assert redact(text, [], []) == f"call {PHONE} or {PHONE}, or {PHONE}; ref 2027 01 18"
 
 
+def test_a_phone_number_beside_other_figures_is_still_replaced():
+    assert redact("Phone 07700 900123 2 adults", [], []) == f"Phone {PHONE} 2 adults"
+    assert redact("07700 900123 10:30", [], []) == f"{PHONE} 10:30"
+    assert redact("0115 496 0123 0115 496 0124", [], []) == f"{PHONE} {PHONE}"
+    assert redact("seen 18 01 2027 07700 900123", [], []) == f"seen 18 01 2027 {PHONE}"
+
+
 def test_numbers_that_are_not_phone_numbers_stay():
     for text in ("order 0115 496", "invoice 00123456789012", "id 01154960123456", "version 0.115.496"):
         assert redact(text, [], []) == text, text
@@ -96,6 +105,19 @@ def test_the_message_is_redacted_with_its_arguments_in():
     found = record("Enquiry from %s, phone %s, key %s", "Priya Shah", "07700 900123", KEY)
     assert scrub(found, SECRETS, NAMES) is True
     assert found.getMessage() == f"Enquiry from {NAME}, phone {PHONE}, key {SECRET}" and found.args is None
+
+
+def test_arguments_that_do_not_fit_the_message_never_fail_the_request():
+    for found, kept in (
+        (record("Enquiry %d from %s", "not a number", "Priya Shah"), "Enquiry %d from %s"),
+        (record("only %s", "one", "two"), "only %s"),
+    ):
+        try:
+            passed = scrub(found, SECRETS, NAMES)
+        except (TypeError, ValueError) as error:
+            pytest.fail(f"scrub raised {type(error).__name__}")
+        assert passed is True
+        assert found.getMessage() == f"{kept} [log arguments that did not fit were dropped]"
 
 
 def test_a_secret_inside_an_exceptions_message_is_redacted():

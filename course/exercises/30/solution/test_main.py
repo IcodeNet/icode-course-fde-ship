@@ -4,7 +4,7 @@ import traceback
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, EndpointConnectionError, NoCredentialsError
 from moto import mock_aws
 
 from main import NAMES, Secret, SecretMissing, StartupError, cached, child_environment, fetch, load_secrets, store
@@ -103,6 +103,31 @@ class Silent:
 
     def get_secret_value(self, **asked):
         raise ClientError({}, "GetSecretValue")
+
+
+class Unreachable:
+    """A store the client cannot reach, or cannot sign in to."""
+
+    def __init__(self, error):
+        self.error = error
+
+    def get_secret_value(self, **asked):
+        raise self.error
+
+
+def test_a_store_that_cannot_be_reached_is_a_missing_secret_by_name():
+    for error, kind in (
+        (
+            EndpointConnectionError(endpoint_url="https://secretsmanager.eu-west-2.amazonaws.com"),
+            "EndpointConnectionError",
+        ),
+        (NoCredentialsError(), "NoCredentialsError"),
+    ):
+        with pytest.raises(Exception) as refused:
+            fetch(Unreachable(error), KEY, NOW)
+        assert isinstance(refused.value, SecretMissing), type(refused.value).__name__
+        assert str(refused.value) == f"{KEY} could not be read: {kind}."
+        assert refused.value.__cause__ is None and refused.value.__suppress_context__
 
 
 def test_a_refusal_with_no_code_says_unknown():

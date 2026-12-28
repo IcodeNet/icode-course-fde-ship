@@ -29,7 +29,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 3.4 · Secret scanning in CI
 
 - **The problem.** A secret added in one commit and deleted in the next left the pull request's files clean and its history not.
-- **Our approach.** Step 0.2's scan over every commit of the pull request, each finding once by a fingerprint that holds no secret, an allow-list of reviewed test values, and a pre-commit hook that warns earlier.
+- **Our approach.** Step 0.2's scan over every commit of the pull request, each finding once by a fingerprint that does not write the secret down, an allow-list of reviewed test values, and a pre-commit hook that warns earlier.
 - **In production?** Yes, often with a dedicated scanner and the code host's own secret scanning as well; the allow-list and the job's files sit under code owners.
 
 ## Check questions
@@ -75,7 +75,7 @@ explanation: >-
 - [AWS Secrets Manager: Lambda rotation functions](https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotate-secrets_lambda-functions.html) and [rotation strategies](https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-strategy.html)
 - [Client-side caching in Python](https://docs.aws.amazon.com/secretsmanager/latest/userguide/retrieving-secrets_cache-python.html) and [the container credential provider](https://docs.aws.amazon.com/sdkref/latest/guide/feature-container-credentials.html)
 - [az keyvault secret](https://learn.microsoft.com/en-us/cli/azure/keyvault/secret), for Azure Key Vault
-- [Ofcom's numbers for drama](https://www.ofcom.org.uk/phones-and-broadband/phone-numbers/numbers-for-drama), for phone numbers that belong to nobody
+- Ofcom's "Telephone numbers for use in TV and radio drama programmes" (Ofcom is the UK's communications regulator), for phone numbers that belong to nobody: for example 01632 960000 to 01632 960999
 - [githooks](https://git-scm.com/docs/githooks) and [git rev-list](https://git-scm.com/docs/git-rev-list.html)
 - [Course 5's step 1.3](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/course/exercises/14/README.md), personal data taken out of eval cases, and [course 5's step 3.4](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/course/exercises/36/README.md), a check run from the base branch
 

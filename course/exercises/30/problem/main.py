@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import boto3  # type: ignore[import-untyped]
-from botocore.exceptions import ClientError  # type: ignore[import-untyped]
+from botocore.exceptions import BotoCoreError, ClientError  # type: ignore[import-untyped]
 from pydantic import AwareDatetime, BaseModel, SecretStr
 
 # AWS's London region, where the firm keeps everything (step 1.2).
@@ -65,6 +65,8 @@ def fetch(client: Any, name: str, now: datetime) -> Secret:
     keeps the VersionId the store answers with. Raises SecretMissing, with no other exception chained, when:
     - the store has no such secret (the error code ResourceNotFoundException): "<name> is not in the secret store.";
     - the store refuses for any other reason: "<name> could not be read: <the error's code>.";
+    - the store cannot be reached or asked at all (botocore's own errors, such as EndpointConnectionError or
+      NoCredentialsError): "<name> could not be read: <the error's class name>.";
     - the secret has no text value, or an empty one: "<name> has no value."
     Never an empty string in place of a secret.
     """

@@ -53,9 +53,10 @@ def load(name: str) -> dict[str, Any]:
 
 
 def fingerprint(path: str, text: str, finding: Finding) -> str:
-    """A name for a finding that holds no secret: the SHA-256 of its rule, its path and the text of its line (the path
-    alone for a finding about the whole file, line 0). The same line in another commit, or moved to another line
-    number, has the same fingerprint; a changed value has another."""
+    """A name for a finding that does not write its secret down: the SHA-256 of its rule, its path and the text of
+    its line (the path alone for a finding about the whole file, line 0). The same line in another commit, or moved
+    to another line number, has the same fingerprint; a changed value has another. With no salt, a guessed line can be
+    hashed and compared, so it hides an invented test value, not a real secret."""
     line = text.splitlines()[finding.line - 1] if finding.line else ""
     return hashlib.sha256(f"{finding.rule}\0{path}\0{line}".encode()).hexdigest()
 

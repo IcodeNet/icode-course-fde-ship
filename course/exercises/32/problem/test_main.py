@@ -38,23 +38,31 @@ def value(client, stage):
 
 def test_the_new_key_is_stored_as_pending_and_the_current_one_stays(client):
     first = client.create_secret(Name=NAME, SecretString="sk-test-old")["VersionId"]
-    pending = start_rotation(client, NAME, "sk-test-new")
+    pending = start_rotation(client, NAME, lambda: "sk-test-new")
     assert stages(client, NAME) == {first: ["AWSCURRENT"], pending: ["AWSPENDING"]}
     assert value(client, "AWSCURRENT") == "sk-test-old" and value(client, "AWSPENDING") == "sk-test-new"
 
 
 def test_running_the_first_step_again_keeps_the_rotation_in_progress(client):
     client.create_secret(Name=NAME, SecretString="sk-test-old")
-    pending = start_rotation(client, NAME, "sk-test-new")
-    assert start_rotation(client, NAME, "sk-test-other") == pending
+    pending = start_rotation(client, NAME, lambda: "sk-test-new")
+    assert start_rotation(client, NAME, lambda: "sk-test-other") == pending
     assert value(client, "AWSPENDING") == "sk-test-new" and len(stages(client, NAME)) == 2
+
+
+def test_a_retry_makes_no_second_key_at_the_provider(client):
+    provider = Provider()
+    client.create_secret(Name=NAME, SecretString=provider.create_key())
+    start_rotation(client, NAME, provider.create_key)
+    start_rotation(client, NAME, provider.create_key)
+    assert len(provider.valid) == 2
 
 
 def test_after_a_finished_rotation_a_new_one_can_start(client):
     client.create_secret(Name=NAME, SecretString="sk-test-one")
-    start_rotation(client, NAME, "sk-test-two")
+    start_rotation(client, NAME, lambda: "sk-test-two")
     finish_rotation(client, NAME)
-    third = start_rotation(client, NAME, "sk-test-three")
+    third = start_rotation(client, NAME, lambda: "sk-test-three")
     assert value(client, "AWSPENDING") == "sk-test-three" and stages(client, NAME)[third] == ["AWSPENDING"]
 
 
@@ -63,7 +71,7 @@ def test_after_a_finished_rotation_a_new_one_can_start(client):
 
 def test_finishing_moves_current_to_the_new_key(client):
     first = client.create_secret(Name=NAME, SecretString="sk-test-old")["VersionId"]
-    pending = start_rotation(client, NAME, "sk-test-new")
+    pending = start_rotation(client, NAME, lambda: "sk-test-new")
     assert finish_rotation(client, NAME) == pending
     assert value(client, "AWSCURRENT") == "sk-test-new" and value(client, "AWSPREVIOUS") == "sk-test-old"
     labels = stages(client, NAME)
@@ -74,7 +82,7 @@ def test_finishing_with_no_rotation_in_progress_is_refused(client):
     client.create_secret(Name=NAME, SecretString="sk-test-old")
     with pytest.raises(RotationError, match=f"^{NAME} has no rotation in progress.$"):
         finish_rotation(client, NAME)
-    start_rotation(client, NAME, "sk-test-new")
+    start_rotation(client, NAME, lambda: "sk-test-new")
     finish_rotation(client, NAME)
     with pytest.raises(RotationError):
         finish_rotation(client, NAME)
@@ -120,7 +128,7 @@ def play(client, revoke_at):
     for step in range(40):
         now = START + timedelta(seconds=30 * step)
         if now == START + timedelta(minutes=1):
-            start_rotation(client, NAME, provider.create_key())
+            start_rotation(client, NAME, provider.create_key)
         if now == switched:
             finish_rotation(client, NAME)
         allowed = now >= switched and revoke_refusal(switched, now, TTL, provider.last_used.get(old)) is None

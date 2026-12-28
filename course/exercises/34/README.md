@@ -22,12 +22,12 @@ The traceback matters most: it holds the exception's message, every chained exce
 
 1. **The service's secrets**, as they are and URL-quoted (`urllib.parse.quote`, as a value appears inside a query string), the longest first, so a secret that contains another is replaced whole. The filter is given the values read from the store (step 3.1), so it replaces those exact values: no pattern can guess every key format, and the store knows every one.
 2. **Email addresses.**
-3. **UK phone numbers**, in the many ways people write them: `0115 496 0123`, `01154960123`, `+44 (0)115 496 0123`, `(0115) 496-0123`, `07700 900123`. The check finds text that starts with `+44` or `0` and goes on with digits, spaces, hyphens, dots and brackets, then reads only its digits (with `+44` written as `0`) and accepts 10 or 11 digits that start with a single 0. Reading the digits, a **normal form**, is what catches a number written with spaces; a pattern for one way of writing would miss the others. The numbers in this step are from Ofcom's ranges kept for drama, which Ofcom allocates to no provider ([numbers for drama](https://www.ofcom.org.uk/phones-and-broadband/phone-numbers/numbers-for-drama)).
+3. **UK phone numbers**, in the many ways people write them: `0115 496 0123`, `01154960123`, `+44 (0)115 496 0123`, `(0115) 496-0123`, `07700 900123`. The check finds text that starts with `+44` or `0` and goes on with digits, spaces, hyphens, dots and brackets, then reads only its digits (with `+44` written as `0`) and accepts 10 or 11 digits that start with a single 0. Reading the digits, a **normal form**, is what catches a number written with spaces; a pattern for one way of writing would miss the others. When the whole match is too long, because other figures sit beside the number (`07700 900123 2 adults`, a time, a date, or two numbers in a row), `phones` looks inside it: from each space-separated part that can start a UK number (`+44`, or `0` and two to four more digits), it takes the longest run of whole parts that is one, so the number goes and the other figures stay. The numbers in this step come from Ofcom (Ofcom is the UK's communications regulator), whose list "Telephone numbers for use in TV and radio drama programmes" keeps ranges such as 0115 496 0000 to 0115 496 0999, 07700 900000 to 07700 900999 and 01632 960000 to 01632 960999, which it gives to no provider. One test also uses `01632 96012`: ten digits in the 01632 code, outside that drama range, to show a ten-digit number.
 4. **Client names**, from the enquiry being handled, in any case and with any spacing between their words, as whole words, so `Priya Shah` goes and `Priya Shahid` stays.
 
 Each becomes a marker (`[secret]`, `[email]`, `[phone]`, `[name]`), so a reader still sees that something was there.
 
-**What a filter cannot do.** It replaces what it is told about and what its patterns find. A secret it was not given, a name in a misspelling, or an address in a format no pattern knows still gets through. So the filter is the last line, not the only one: log identifiers (an enquiry's id, a secret's version id from step 3.1) rather than contents, and keep personal data out of messages in the first place.
+**What a filter cannot do.** It replaces what it is told about and what its patterns find. A secret it was not given, a name in a misspelling, an address in a format no pattern knows, or a number written `0044 115 …` (the international form this check does not read) still gets through. So does anything passed with `extra=` to a log call: those fields become attributes of the record that a structured formatter may write, and `scrub` does not look at them. And a log call whose arguments do not fit its message keeps the message alone, with a note, so that a mistake in logging never fails the request. So the filter is the last line, not the only one: log identifiers (an enquiry's id, a secret's version id from step 3.1) rather than contents, and keep personal data out of messages in the first place.
 
 ## Check questions
 
@@ -79,9 +79,10 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` gives you the markers `SECRET`, `EMAIL`, `PHONE` and `NAME`, the patterns `EMAIL_ADDRESS` and `PHONE_LIKE`, `RedactingFilter` (a filter that calls `scrub`) and `logger_to`, a logger that writes through it. Write three functions, and read `test_main.py` first:
+`main.py` gives you the markers `SECRET`, `EMAIL`, `PHONE` and `NAME`, the patterns `EMAIL_ADDRESS`, `PHONE_LIKE` and `PHONE_START`, `RedactingFilter` (a filter that calls `scrub`) and `logger_to`, a logger that writes through it. Write four functions, and read `test_main.py` first:
 
 - `uk_phone(text)` says whether text is a UK phone number, read in its normal form.
+- `phones(found)` replaces each UK number inside one `PHONE_LIKE` match, even with other figures beside it.
 - `redact(text, secrets, names)` replaces secrets, email addresses, phone numbers and names.
 - `scrub(record, secrets, names)` makes one log record safe, its exception and stack included.
 

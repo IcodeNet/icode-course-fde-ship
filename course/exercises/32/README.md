@@ -10,7 +10,7 @@ Step 3.1 keeps the model key in a store, and every copy of the service keeps it 
 
 **AWS's four steps.** Secrets Manager rotates a secret in four steps, each run by a rotation function ([Lambda rotation functions](https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotate-secrets_lambda-functions.html)):
 
-1. **createSecret:** store the new value as a new version with the label `AWSPENDING`. If a pending version is already there, a rotation is in progress, so the step uses it and stores nothing: running it twice must not make a second key.
+1. **createSecret:** store the new value as a new version with the label `AWSPENDING`. If a pending version is already there, a rotation is in progress, so the step uses it and stores nothing: running it twice must not make a second key. That is why `start_rotation` takes a function that makes the value, not the value: it asks the provider for a key only when no pending version exists, so a retry never leaves a second live key at the provider that nobody knows about.
 2. **setSecret:** make the new value work where it is used: here, the provider issues the new key, and both keys are valid.
 3. **testSecret:** try the new value (a call to the provider with the new key).
 4. **finishSecret:** move the label `AWSCURRENT` to the new version. Secrets Manager then puts `AWSPREVIOUS` on the old one, so the last known good version is kept. AWS asks you not to remove `AWSPENDING` yourself: when a rotation succeeds, it may stay on the current version, and a separate call to remove it can make Secrets Manager think the rotation did not finish.
@@ -43,9 +43,9 @@ id: idempotent-create
 prompt: The rotation function's first step runs twice after a time-out. What should the second run do?
 options:
   - Create a second pending version with another new key
-  - Find the pending version the first run stored, and use it
+  - Find the pending version the first run stored, and use it, without asking the provider for another key
   - Remove the pending version and start again
-answer: Find the pending version the first run stored, and use it
+answer: Find the pending version the first run stored, and use it, without asking the provider for another key
 explanation: >-
   A second new key would leave the first one valid at the provider and unknown to everyone. The pending label is how
   the steps find each other's work.
@@ -78,7 +78,7 @@ explanation: >-
 
 `main.py` gives you `store()`, `stages` (each version's labels), `RotationError`, `Provider` (the model provider, which issues keys, accepts valid ones, and remembers when each was last used), `Instance` (a copy of the service with step 3.1's cache) and `demo()`. Write three functions, and read `test_main.py` first:
 
-- `start_rotation(client, name, new_value)` is createSecret: one pending version, however often it runs.
+- `start_rotation(client, name, make_value)` is createSecret: one pending version, and one new key, however often it runs.
 - `finish_rotation(client, name)` is finishSecret: `AWSCURRENT` moves to the pending version.
 - `revoke_refusal(switched_at, now, ttl, last_used)` says why the old key may not go yet, or `None`.
 

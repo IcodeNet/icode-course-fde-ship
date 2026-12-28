@@ -18,6 +18,8 @@ EMAIL_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*
 # Text that may be a UK phone number: it starts with +44 or 0 (or a bracket before the 0), and goes on with digits,
 # spaces, hyphens, dots and brackets, ending in a digit. uk_phone decides whether it is one.
 PHONE_LIKE = re.compile(r"(?<![\w+])(?:\+44|\(?0)[\d\s().-]{8,}\d(?!\w)")
+# A space-separated part that can start a UK number: +44, or 0 (or a bracket and 0) and two to four more digits.
+PHONE_START = re.compile(r"\+44|\(?0\d{2,4}")
 
 
 def uk_phone(text: str) -> bool:
@@ -29,13 +31,25 @@ def uk_phone(text: str) -> bool:
     raise NotImplementedError("Not implemented: uk_phone")
 
 
+def phones(found: str) -> str:
+    """A PHONE_LIKE match with each UK phone number in it replaced by PHONE.
+
+    When uk_phone accepts the whole match, it all becomes PHONE. Otherwise the match may hold a number with other
+    figures beside it ("07700 900123 2 adults", or two numbers in a row): split it into its space-separated parts,
+    keeping the spaces between them, and from each part that PHONE_START matches at its start, find the longest run of
+    whole parts from there that uk_phone accepts, replace that run, and go on after it. Parts in no accepted run stay
+    as they are.
+    """
+    raise NotImplementedError("Not implemented: phones")
+
+
 def redact(text: str, secrets: list[str], names: list[str]) -> str:
     """`text` with every secret and every piece of personal data replaced, in this order:
 
     1. each secret in `secrets`, as it is and URL-quoted (urllib.parse.quote with safe=""), by SECRET; the longest
        secret first, so one that holds another is replaced whole. An empty secret is ignored.
     2. each EMAIL_ADDRESS by EMAIL;
-    3. each PHONE_LIKE match that uk_phone accepts by PHONE (other matches stay as they are);
+    3. each UK phone number in a PHONE_LIKE match by PHONE, as phones finds them;
     4. each name in `names`, in any case, with any run of spaces or line breaks between its words, as a whole word, by
        NAME.
     """
@@ -46,7 +60,9 @@ def scrub(record: logging.LogRecord, secrets: list[str], names: list[str]) -> bo
     """Make one log record safe to write, in place, and return True so that the record is still logged.
 
     - Its message, with its arguments put in (record.getMessage()), redacted; the arguments then cleared, so no
-      handler puts them in again.
+      handler puts them in again. When the arguments do not fit the message (getMessage raises TypeError or
+      ValueError), the message alone is kept, with " [log arguments that did not fit were dropped]" after it, so a
+      mistake in a log call never fails the request.
     - Its exception, when it has one: the whole traceback text (traceback.format_exception), redacted, kept as
       `exc_text`, and `exc_info` cleared, so no formatter writes the traceback again from the exception itself.
     - Its stack, when it has one (`stack_info`), redacted.
