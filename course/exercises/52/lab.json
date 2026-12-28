@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Keeping data in the UK",
+  "description": "Every resource in the plan checked against the firm's UK regions (uksouth, ukwest and eu-west-2), with every copy: a backup replicated to another region, a table's replicas, a storage account's geo-redundant copy; the model deployment's type checked for where prompts are processed; and global services named for a recorded decision.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement resource_regions, model_problem and residency_problems in main.py, then run the tests."
+}

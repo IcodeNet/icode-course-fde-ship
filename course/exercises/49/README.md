@@ -86,4 +86,4 @@ explanation: >-
 - [Immutable storage for Azure Blob Storage](https://learn.microsoft.com/en-us/azure/storage/blobs/immutable-storage-overview) and [ICO: data minimisation](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/data-protection-principles/a-guide-to-the-data-protection-principles/data-minimisation/)
 - [Course 3's step 2.2](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/22/README.md), the same token checks for an MCP server
 
-**Next:** Module 5, coming soon ([course plan](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/docs/course-plan.md)), decides who can reach the service, what it can reach, and where its data lives, before anything is created.
+**Next:** Module 5 decides who can reach the service, what it can reach, and where its data lives, before anything is created.

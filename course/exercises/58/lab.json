@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Encryption and keeping data only as long as needed",
+  "description": "Every store of client data in the plan (the database, the document bucket, the sessions table and the log group) encrypted at rest with the firm's own KMS key; and a retention rule that deletes an enquiry the firm did not take on 30 days after the decision, counted in UK calendar days, and never deletes the audit log.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement key_of, encryption_problems, deletion_date and due_for_deletion in main.py, then run the tests."
+}

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "A private network",
+  "description": "No public address on the service, the database or the network; no inbound rule open to every address, in IPv4 or IPv6; the firm's two offices and its VPN as the only way in, on port 443 only; and the document store blocked from public access and limited by its bucket policy to the firm's VPC endpoint.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement ports, way_in, ingress_problems and exposure_problems in main.py, then run the tests."
+}

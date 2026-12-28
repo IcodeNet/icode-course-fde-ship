@@ -1,0 +1,172 @@
+{
+  "_about": "Invented: a recorded `terraform show -json` plan for Acme Law, an invented firm. Every id, name and address is made up; account 000000000000 is the id LocalStack uses. Terraform ignores this key.",
+  "format_version": "1.2",
+  "terraform_version": "1.14.3",
+  "variables": {
+    "region": {
+      "value": "eu-west-2"
+    },
+    "environment": {
+      "value": "production"
+    },
+    "office_networks": {
+      "value": [
+        "198.51.100.0/27",
+        "203.0.113.16/28"
+      ]
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "data.aws_caller_identity.current",
+      "mode": "data",
+      "type": "aws_caller_identity",
+      "name": "current",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "read"
+        ],
+        "before": null,
+        "after": {
+          "account_id": "000000000000"
+        },
+        "after_unknown": {},
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_vpc.intake",
+      "mode": "managed",
+      "type": "aws_vpc",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "cidr_block": "10.20.0.0/16",
+          "region": "eu-west-2"
+        },
+        "after": {
+          "cidr_block": "10.20.0.0/16",
+          "region": "eu-west-2"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_subnet.private_b",
+      "mode": "managed",
+      "type": "aws_subnet",
+      "name": "private_b",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "cidr_block": "10.20.2.0/24",
+          "availability_zone": "eu-west-2b",
+          "map_public_ip_on_launch": false,
+          "region": "eu-west-2"
+        },
+        "after_unknown": {},
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_vpc_security_group_ingress_rule.offices_https",
+      "mode": "managed",
+      "type": "aws_vpc_security_group_ingress_rule",
+      "name": "offices_https",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "cidr_ipv4": "198.51.100.0/27",
+          "from_port": 443,
+          "to_port": 443,
+          "ip_protocol": "tcp",
+          "region": "eu-west-2"
+        },
+        "after_unknown": {},
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_db_instance.intake",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "identifier": "acme-law-intake",
+          "engine": "postgres",
+          "engine_version": "17.4",
+          "instance_class": "db.t4g.medium",
+          "allocated_storage": 50,
+          "storage_encrypted": true,
+          "publicly_accessible": false,
+          "region": "eu-west-2",
+          "tags": {
+            "owner": "acme-law-it",
+            "service": "intake"
+          }
+        },
+        "after": {
+          "identifier": "acme-law-intake",
+          "engine": "postgres",
+          "engine_version": "17.4",
+          "instance_class": "db.t4g.medium",
+          "allocated_storage": 50,
+          "storage_encrypted": true,
+          "publicly_accessible": false,
+          "region": "eu-west-2",
+          "tags": {
+            "owner": "acme-law-it",
+            "service": "intake",
+            "cost-centre": "CC-204"
+          }
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_iam_role.pilot_deploy",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "pilot_deploy",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "name": "acme-law-pilot-deploy"
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": false
+      },
+      "action_reason": "delete_because_no_resource_config"
+    }
+  ]
+}

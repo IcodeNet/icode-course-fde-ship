@@ -1,0 +1,93 @@
+{
+  "_about": "Invented: a recorded `terraform show -json` plan for Acme Law, an invented firm. Every id, name and address is made up; account 000000000000 is the id LocalStack uses. Terraform ignores this key.",
+  "format_version": "1.2",
+  "terraform_version": "1.14.3",
+  "resource_changes": [
+    {
+      "address": "aws_networkfirewall_rule_group.intake_egress",
+      "mode": "managed",
+      "type": "aws_networkfirewall_rule_group",
+      "name": "intake_egress",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "acme-law-intake-egress",
+          "type": "STATEFUL",
+          "capacity": 100,
+          "region": "eu-west-2",
+          "rule_group": [
+            {
+              "rules_source": [
+                {
+                  "rules_source_list": [
+                    {
+                      "generated_rules_type": "ALLOWLIST",
+                      "target_types": [
+                        "TLS_SNI",
+                        "HTTP_HOST"
+                      ],
+                      "targets": [
+                        "db.acme-law.example",
+                        "secretsmanager.eu-west-2.amazonaws.com",
+                        "acme-law-uksouth.openai.azure.com"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_vpc_security_group_egress_rule.service_https",
+      "mode": "managed",
+      "type": "aws_vpc_security_group_egress_rule",
+      "name": "service_https",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "security_group_id": "sg-0aa11bb22cc33dd44",
+          "cidr_ipv4": "0.0.0.0/0",
+          "ip_protocol": "tcp",
+          "from_port": 443,
+          "to_port": 443,
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_vpc_security_group_egress_rule.service_to_db",
+      "mode": "managed",
+      "type": "aws_vpc_security_group_egress_rule",
+      "name": "service_to_db",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "security_group_id": "sg-0aa11bb22cc33dd44",
+          "referenced_security_group_id": "sg-0ee55ff66aa77bb88",
+          "ip_protocol": "tcp",
+          "from_port": 5432,
+          "to_port": 5432,
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    }
+  ]
+}

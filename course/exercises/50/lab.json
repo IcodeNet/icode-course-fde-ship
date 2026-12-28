@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Reading a Terraform plan",
+  "description": "Terraform basics: resources, variables and a plan. A recorded terraform show -json plan read into what it creates, updates, replaces and destroys, its variables, and a check that refuses a plan that would destroy a database, a replace included.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement kind, changes, variables and destroy_problems in main.py, then run the tests."
+}

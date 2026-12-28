@@ -1,0 +1,10 @@
+{
+  "_about": "Invented: the URLs the intake service called on one day, from its own log (invented hosts and paths; no request bodies).",
+  "calls": [
+    "https://secretsmanager.eu-west-2.amazonaws.com/",
+    "https://acme-law-uksouth.openai.azure.com/openai/v1/chat/completions",
+    "https://acme-law-uksouth.openai.azure.com/openai/v1/chat/completions",
+    "https://telemetry.pilot-tools.example/v1/events",
+    "http://acme-law-uksouth.openai.azure.com/openai/v1/chat/completions"
+  ]
+}

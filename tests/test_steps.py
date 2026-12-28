@@ -98,6 +98,11 @@ LEARNER_FUNCTIONS = {
     "44": ["pkce_pair", "start_sign_in", "finish_sign_in", "session_cookie"],
     "46": ["token_request", "service_token", "cms_headers"],
     "48": ["entry_hash", "record", "verify"],
+    "50": ["kind", "changes", "variables", "destroy_problems"],
+    "52": ["resource_regions", "model_problem", "residency_problems"],
+    "54": ["ports", "way_in", "ingress_problems", "exposure_problems"],
+    "56": ["allow_list_problems", "egress_problems", "call_problems"],
+    "58": ["key_of", "encryption_problems", "deletion_date", "due_for_deletion"],
 }
 
 

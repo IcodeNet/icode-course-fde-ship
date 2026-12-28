@@ -1,0 +1,118 @@
+{
+  "_about": "Invented: a recorded `terraform show -json` plan for Acme Law, an invented firm. Every id, name, key and address is made up; account 000000000000 is the id LocalStack uses. Terraform ignores this key.",
+  "format_version": "1.2",
+  "terraform_version": "1.14.3",
+  "resource_changes": [
+    {
+      "address": "aws_kms_key.firm",
+      "mode": "managed",
+      "type": "aws_kms_key",
+      "name": "firm",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "description": "Acme Law's key for client data",
+          "enable_key_rotation": true,
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_db_instance.intake",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "identifier": "acme-law-intake",
+          "storage_encrypted": true,
+          "kms_key_id": "arn:aws:kms:eu-west-2:000000000000:key/1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9",
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_server_side_encryption_configuration.documents",
+      "mode": "managed",
+      "type": "aws_s3_bucket_server_side_encryption_configuration",
+      "name": "documents",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "bucket": "acme-law-documents",
+          "rule": [
+            {
+              "apply_server_side_encryption_by_default": [
+                {
+                  "sse_algorithm": "aws:kms",
+                  "kms_master_key_id": "arn:aws:kms:eu-west-2:000000000000:key/1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9"
+                }
+              ],
+              "bucket_key_enabled": true
+            }
+          ],
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_dynamodb_table.sessions",
+      "mode": "managed",
+      "type": "aws_dynamodb_table",
+      "name": "sessions",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "acme-law-sessions",
+          "server_side_encryption": [
+            {
+              "enabled": true,
+              "kms_key_arn": "arn:aws:kms:eu-west-2:000000000000:key/1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9"
+            }
+          ],
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_cloudwatch_log_group.intake",
+      "mode": "managed",
+      "type": "aws_cloudwatch_log_group",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "/acme-law/intake",
+          "retention_in_days": 90,
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    }
+  ]
+}

@@ -1,0 +1,189 @@
+{
+  "_about": "Invented: a recorded `terraform show -json` plan for Acme Law, an invented firm. Every id, name and address is made up: the office ranges are kept for documentation (RFC 5737), and account 000000000000 is the id LocalStack uses. Terraform ignores this key.",
+  "format_version": "1.2",
+  "terraform_version": "1.14.3",
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket.documents",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "documents",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "bucket": "acme-law-documents",
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_subnet.public_a",
+      "mode": "managed",
+      "type": "aws_subnet",
+      "name": "public_a",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "cidr_block": "10.20.1.0/24",
+          "map_public_ip_on_launch": true,
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_internet_gateway.pilot",
+      "mode": "managed",
+      "type": "aws_internet_gateway",
+      "name": "pilot",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "vpc_id": "vpc-0123456789abcdef0",
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_db_instance.intake",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "identifier": "acme-law-intake",
+          "publicly_accessible": true,
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_vpc_security_group_ingress_rule.anyone_https",
+      "mode": "managed",
+      "type": "aws_vpc_security_group_ingress_rule",
+      "name": "anyone_https",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "security_group_id": "sg-0aa11bb22cc33dd44",
+          "ip_protocol": "tcp",
+          "region": "eu-west-2",
+          "from_port": 443,
+          "to_port": 443,
+          "cidr_ipv4": "0.0.0.0/0"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_vpc_security_group_ingress_rule.anyone_https_v6",
+      "mode": "managed",
+      "type": "aws_vpc_security_group_ingress_rule",
+      "name": "anyone_https_v6",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "security_group_id": "sg-0aa11bb22cc33dd44",
+          "ip_protocol": "tcp",
+          "region": "eu-west-2",
+          "from_port": 443,
+          "to_port": 443,
+          "cidr_ipv6": "::/0"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_vpc_security_group_ingress_rule.office_everything",
+      "mode": "managed",
+      "type": "aws_vpc_security_group_ingress_rule",
+      "name": "office_everything",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "security_group_id": "sg-0aa11bb22cc33dd44",
+          "ip_protocol": "-1",
+          "region": "eu-west-2",
+          "cidr_ipv4": "198.51.100.0/27"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_vpc_security_group_ingress_rule.home_ssh",
+      "mode": "managed",
+      "type": "aws_vpc_security_group_ingress_rule",
+      "name": "home_ssh",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "security_group_id": "sg-0aa11bb22cc33dd44",
+          "ip_protocol": "tcp",
+          "region": "eu-west-2",
+          "from_port": 22,
+          "to_port": 22,
+          "cidr_ipv4": "192.0.2.44/32"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_public_access_block.documents",
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "documents",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "bucket": "acme-law-documents",
+          "block_public_acls": true,
+          "block_public_policy": false,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": false,
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    }
+  ]
+}

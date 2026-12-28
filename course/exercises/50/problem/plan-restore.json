@@ -1,0 +1,119 @@
+{
+  "_about": "Invented: a recorded `terraform show -json` plan for Acme Law, an invented firm. Every id, name and address is made up; account 000000000000 is the id LocalStack uses. Terraform ignores this key.",
+  "format_version": "1.2",
+  "terraform_version": "1.14.3",
+  "variables": {
+    "region": {
+      "value": "eu-west-2"
+    },
+    "environment": {
+      "value": "production"
+    },
+    "office_networks": {
+      "value": [
+        "198.51.100.0/27",
+        "203.0.113.16/28"
+      ]
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "data.aws_caller_identity.current",
+      "mode": "data",
+      "type": "aws_caller_identity",
+      "name": "current",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "read"
+        ],
+        "before": null,
+        "after": {
+          "account_id": "000000000000"
+        },
+        "after_unknown": {},
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_vpc.intake",
+      "mode": "managed",
+      "type": "aws_vpc",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "cidr_block": "10.20.0.0/16",
+          "region": "eu-west-2"
+        },
+        "after": {
+          "cidr_block": "10.20.0.0/16",
+          "region": "eu-west-2"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_db_instance.intake",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete",
+          "create"
+        ],
+        "before": {
+          "identifier": "acme-law-intake",
+          "engine": "postgres",
+          "engine_version": "17.4",
+          "instance_class": "db.t4g.medium",
+          "allocated_storage": 50,
+          "storage_encrypted": true,
+          "publicly_accessible": false,
+          "region": "eu-west-2",
+          "tags": {
+            "owner": "acme-law-it",
+            "service": "intake"
+          }
+        },
+        "after": {
+          "identifier": "acme-law-intake",
+          "engine": "postgres",
+          "engine_version": "17.4",
+          "instance_class": "db.t4g.medium",
+          "allocated_storage": 50,
+          "storage_encrypted": true,
+          "publicly_accessible": false,
+          "region": "eu-west-2",
+          "tags": {
+            "owner": "acme-law-it",
+            "service": "intake"
+          },
+          "restore_to_point_in_time": [
+            {
+              "restore_time": "2027-02-01T09:00:00Z",
+              "source_db_instance_identifier": "acme-law-intake"
+            }
+          ]
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "replace_paths": [
+          [
+            "restore_to_point_in_time"
+          ]
+        ]
+      },
+      "action_reason": "replace_because_cannot_update"
+    }
+  ]
+}
