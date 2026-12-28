@@ -70,6 +70,9 @@ def residency_problems(plan: dict[str, Any], decisions: dict[str, str]) -> list[
       "<address> is a global service with no region; record a decision on whether it may hold client data."
     - any other resource with no `region` or `location` of its own, whatever copies it lists: "<address> has no
       region of its own; set its region or location."
+    - a DynamoDB table (aws_dynamodb_table) with a `replica` that has no `region_name` (the plan leaves out a value
+      not known until apply, and lists it in `after_unknown`): "<address> has a copy whose region is not known until
+      apply; set each replica's region_name." once, however many such replicas it has.
     - for each of its regions not in UK_REGIONS: "<address> keeps data in <region>, outside the UK."
     """
     raise NotImplementedError("Not implemented: residency_problems")

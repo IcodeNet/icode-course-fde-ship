@@ -134,6 +134,16 @@ def test_a_backup_copy_in_another_region_is_named_even_when_the_source_is_in_the
     ]
 
 
+def test_a_replica_whose_region_is_not_known_until_apply_is_named():
+    # The plan leaves an unknown value out of `after` and marks it in `after_unknown`: a copy the check cannot place.
+    table = {"region": "eu-west-2", "replica": [{"region_name": "eu-west-2"}, {}, {"region_name": None}]}
+    change = resource("aws_dynamodb_table.sessions", table)
+    change["change"]["after_unknown"] = {"replica": [{}, {"region_name": True}, {"region_name": True}]}
+    assert residency_problems(plan(change), {}) == [
+        "aws_dynamodb_table.sessions has a copy whose region is not known until apply; set each replica's region_name."
+    ]
+
+
 def test_a_resource_with_no_region_of_its_own_is_named():
     found = residency_problems(plan(resource("aws_db_instance.intake", {"identifier": "acme-law-intake"})), {})
     assert found == ["aws_db_instance.intake has no region of its own; set its region or location."]

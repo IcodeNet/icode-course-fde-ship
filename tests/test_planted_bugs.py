@@ -1725,6 +1725,12 @@ PLANTED = [
     ),
     (
         "52",
+        "a table's replica with no known region passes",
+        '            if any(not copy.get("region_name") for copy in replicas):',
+        "            if False:",
+    ),
+    (
+        "52",
         "a table with replicas but no region of its own passes",
         '            if not (after.get("region") or after.get("location")):',
         "            if not regions:",
