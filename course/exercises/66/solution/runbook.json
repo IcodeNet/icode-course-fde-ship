@@ -1,0 +1,91 @@
+{
+  "_about": "Invented: Acme Law's runbook, one entry per task, with the command, who may run it and how to check it worked. Hosts end in .example, which never resolves.",
+  "entries": [
+    {
+      "task": "deploy",
+      "command": "gh workflow run deploy.yml -f environment=production -f digest=<digest>",
+      "who": [
+        "it-provider"
+      ],
+      "check": "curl --fail --silent https://intake.acme-law.example/readyz"
+    },
+    {
+      "task": "roll back",
+      "command": "gh workflow run rollback.yml -f environment=production -f digest=<last-good-digest> -f from=<running-digest>",
+      "who": [
+        "it-provider"
+      ],
+      "check": "curl --fail --silent https://intake.acme-law.example/readyz"
+    },
+    {
+      "task": "rotate a secret",
+      "command": "gh workflow run rotate-secret.yml -f secret=acme-law/intake/model-key -f reason=<why>",
+      "who": [
+        "it-provider"
+      ],
+      "check": "curl --fail --silent https://intake.acme-law.example/readyz"
+    },
+    {
+      "task": "add a user",
+      "command": "az ad group member add --group acme-law-intake-staff --member-id <object-id>",
+      "who": [
+        "it-manager"
+      ],
+      "check": "az ad group member check --group acme-law-intake-staff --member-id <object-id>"
+    },
+    {
+      "task": "restore a backup",
+      "command": "gh workflow run restore.yml -f restore_time=<time-in-utc> -f target=acme-law-intake-restored",
+      "who": [
+        "it-provider",
+        "it-manager"
+      ],
+      "check": "aws rds describe-db-instances --db-instance-identifier acme-law-intake-restored"
+    },
+    {
+      "task": "answer aws_budgets_budget.intake actual 80%",
+      "command": "aws ce get-cost-and-usage --time-period Start=<first-of-month>,End=<today> --granularity DAILY --metrics UnblendedCost --group-by Type=DIMENSION,Key=SERVICE",
+      "who": [
+        "it-manager",
+        "practice-manager"
+      ],
+      "check": "Open the cost report for the budget's account, find the resource that changed, and decide with the practice manager whether to stop it."
+    },
+    {
+      "task": "answer aws_budgets_budget.intake actual 100%",
+      "command": "aws ce get-cost-and-usage --time-period Start=<first-of-month>,End=<today> --granularity DAILY --metrics UnblendedCost --group-by Type=DIMENSION,Key=SERVICE",
+      "who": [
+        "it-manager",
+        "practice-manager"
+      ],
+      "check": "Open the cost report for the budget's account, find the resource that changed, and decide with the practice manager whether to stop it."
+    },
+    {
+      "task": "answer aws_budgets_budget.intake forecast 100%",
+      "command": "aws ce get-cost-and-usage --time-period Start=<first-of-month>,End=<today> --granularity DAILY --metrics UnblendedCost --group-by Type=DIMENSION,Key=SERVICE",
+      "who": [
+        "it-manager",
+        "practice-manager"
+      ],
+      "check": "Open the cost report for the budget's account, find the resource that changed, and decide with the practice manager whether to stop it."
+    },
+    {
+      "task": "answer azurerm_consumption_budget_resource_group.model actual 80%",
+      "command": "az consumption usage list --start-date <first-of-month> --end-date <today>",
+      "who": [
+        "it-manager",
+        "practice-manager"
+      ],
+      "check": "Open the cost report for the budget's account, find the resource that changed, and decide with the practice manager whether to stop it."
+    },
+    {
+      "task": "answer azurerm_consumption_budget_resource_group.model forecast 100%",
+      "command": "az consumption usage list --start-date <first-of-month> --end-date <today>",
+      "who": [
+        "it-manager",
+        "practice-manager"
+      ],
+      "check": "Open the cost report for the budget's account, find the resource that changed, and decide with the practice manager whether to stop it."
+    }
+  ]
+}

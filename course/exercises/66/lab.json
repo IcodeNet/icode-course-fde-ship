@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The runbook",
+  "description": "A runbook as data: deploy, roll back, rotate a secret, add a user, restore a backup and answer each budget alert, each with its command, who may run it and how to check it worked; every gh workflow run command checked against the pipeline's workflows and their inputs.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement dispatch_inputs, command_problems and runbook_problems in main.py, then run the tests."
+}

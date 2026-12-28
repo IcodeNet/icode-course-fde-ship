@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Alert rules you have tested",
+  "description": "Recorded months of daily costs played a day at a time through the firm's budget alerts and a spike rule: an actual alert once a month, a forecast alert only when it crosses its line again, and a spike measured against the week before; a quiet month, a slow climb and a spike, each with the alerts it must raise.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement forecast, is_spike, play and scenario_problems in main.py, then run the tests."
+}

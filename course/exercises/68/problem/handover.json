@@ -1,0 +1,92 @@
+{
+  "_about": "Invented: everything the firm takes over at the handover, with its owner and who has run each runbook entry. Every name and address is made up.",
+  "things": [
+    {
+      "kind": "account",
+      "name": "AWS account 000000000000 (acme-law-production)",
+      "owner": "priya.shah@acme-law.example"
+    },
+    {
+      "kind": "account",
+      "name": "Azure subscription acme-law-intake",
+      "owner": "priya.shah@acme-law.example"
+    },
+    {
+      "kind": "account",
+      "name": "GitHub organisation acme-law",
+      "owner": "priya.shah@acme-law.example"
+    },
+    {
+      "kind": "key",
+      "name": "KMS key acme-law-client-data",
+      "owner": "priya.shah@acme-law.example"
+    },
+    {
+      "kind": "key",
+      "name": "Secret acme-law/intake/model-key",
+      "owner": "priya.shah@acme-law.example"
+    },
+    {
+      "kind": "alert",
+      "name": "aws_budgets_budget.intake",
+      "owner": "tom.reid@acme-law.example"
+    },
+    {
+      "kind": "alert",
+      "name": "azurerm_consumption_budget_resource_group.model",
+      "owner": "tom.reid@acme-law.example"
+    }
+  ],
+  "tried": [
+    {
+      "task": "deploy",
+      "by": "priya.shah@acme-law.example",
+      "on": "2027-02-08"
+    },
+    {
+      "task": "roll back",
+      "by": "priya.shah@acme-law.example",
+      "on": "2027-02-08"
+    },
+    {
+      "task": "rotate a secret",
+      "by": "priya.shah@acme-law.example",
+      "on": "2027-02-09"
+    },
+    {
+      "task": "add a user",
+      "by": "priya.shah@acme-law.example",
+      "on": "2027-02-09"
+    },
+    {
+      "task": "restore a backup",
+      "by": "priya.shah@acme-law.example",
+      "on": "2027-02-10"
+    },
+    {
+      "task": "answer aws_budgets_budget.intake forecast 100%",
+      "by": "tom.reid@acme-law.example",
+      "on": "2027-02-11"
+    },
+    {
+      "task": "answer aws_budgets_budget.intake actual 80%",
+      "by": "tom.reid@acme-law.example",
+      "on": "2027-02-11"
+    },
+    {
+      "task": "answer aws_budgets_budget.intake actual 100%",
+      "by": "tom.reid@acme-law.example",
+      "on": "2027-02-11"
+    },
+    {
+      "task": "answer azurerm_consumption_budget_resource_group.model actual 80%",
+      "by": "tom.reid@acme-law.example",
+      "on": "2027-02-11"
+    },
+    {
+      "task": "answer azurerm_consumption_budget_resource_group.model forecast 100%",
+      "by": "tom.reid@acme-law.example",
+      "on": "2027-02-11"
+    }
+  ]
+}

@@ -50,12 +50,17 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 5.4 | What the service may reach | Three hosts by full name, no wildcard, HTTPS only; the firewall and the service's own calls checked against one list | Checks of the firewall's allow-list, the outbound rules and a day's calls | Written |
 | 5.5 | Encryption and keeping data only as long as needed | The firm's own key on every store; a declined enquiry deleted 30 days after the decision, in UK days; the audit log kept | An encryption check of the plan and the day's deletions | Written |
 | 5.6 | Recap | What Module 5 solved | | Written |
-| 6 | Cost alerts and handover | An estimate, budgets and alerts as code, alert rules you have tested, a runbook and a restore drill | The handover pack | Coming soon |
+| 6.1 | What it will cost | Each resource in the plan priced for the real hours of the month, plus the model's calls from course 2's ledger, in exact decimals rounded once; an unknown price is never treated as zero | A monthly estimate in pounds | Written |
+| 6.2 | Budgets and alerts as code | A budget in each cloud, watching cost, with an alert on actual and one on forecast spend, each reaching a named person at the firm | A check of the AWS and Azure budgets in the plan | Written |
+| 6.3 | Alert rules you have tested | An actual alert once a month, a forecast alert only when it crosses again, and a spike against the week before, played on recorded months | The rules played on a quiet month, a slow climb and a spike | Written |
+| 6.4 | The runbook | Every task and every alert with a command, who may run it and how to check it; each command checked against the pipeline's workflows and inputs | A runbook as data, and its check | Written |
+| 6.5 | A restore drill and the handover | A restore into a new database, timed from the failure against the firm's RTO and RPO and counted table by table; everything owned and run by the firm | Checks of the drill and of the handover | Written |
+| 6.6 | Recap | What Module 6 solved | | Written |
 | 7 | Capstone (advanced) | The acme-law client intake assistant | Deployed in the firm's environment and handed over | Coming soon |
 
 The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. A module that is coming soon is shown by its number; it is listed in the workshop once its steps are written.
 
-**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4; Module 5 is further reading on securing.
+**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4; Module 5 is further reading on securing. Edition 10, "Handover and hiring" (Tuesday 2 February 2027), has Module 6 as further reading beside course 8.
 
 ## Where this course fits
 

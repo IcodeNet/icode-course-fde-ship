@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Budgets and alerts as code",
+  "description": "An AWS Budgets budget and an Azure Cost Management budget written as Terraform, read from the plan into one shape, and checked: a budget for each cloud, watching cost, with an alert on actual spend and one on forecast spend, each reaching a named person at the firm.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement alerts, alert_problems and budget_problems in main.py, then run the tests."
+}

@@ -1,0 +1,78 @@
+{
+  "_about": "Invented: a recorded `terraform show -json` plan for Acme Law, an invented firm, cut down to the pilot's one budget and a resource in each cloud. Every id, name and address is made up; account 000000000000 is the id LocalStack uses, and the Azure subscription id is all zeros. Terraform ignores this key.",
+  "format_version": "1.2",
+  "terraform_version": "1.14.3",
+  "resource_changes": [
+    {
+      "address": "aws_ecs_service.intake",
+      "mode": "managed",
+      "type": "aws_ecs_service",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "acme-law-intake",
+          "desired_count": 1,
+          "region": "eu-west-2"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_budgets_budget.pilot",
+      "mode": "managed",
+      "type": "aws_budgets_budget",
+      "name": "pilot",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "pilot",
+          "budget_type": "COST",
+          "limit_amount": "300",
+          "limit_unit": "USD",
+          "time_unit": "MONTHLY",
+          "notification": [
+            {
+              "comparison_operator": "GREATER_THAN",
+              "notification_type": "ACTUAL",
+              "threshold": 100,
+              "threshold_type": "PERCENTAGE",
+              "subscriber_email_addresses": [
+                "sam.okafor@northgate-ai.example"
+              ],
+              "subscriber_sns_topic_arns": []
+            }
+          ]
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "azurerm_cognitive_account.intake",
+      "mode": "managed",
+      "type": "azurerm_cognitive_account",
+      "name": "intake",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "acme-law-intake-openai",
+          "kind": "OpenAI",
+          "location": "uksouth"
+        },
+        "after_unknown": {}
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "_about": "Invented prices, in pounds, for this course only: they are not any cloud's. Each cloud's real prices are on its own pricing page.",
+  "currency": "GBP",
+  "per_hour": {
+    "aws_db_instance db.t4g.medium": "0.0712",
+    "aws_db_instance db.t4g.large": "0.1424",
+    "aws_ecs_service": "0.0410",
+    "aws_lb": "0.0225",
+    "aws_nat_gateway": "0.0480",
+    "aws_networkfirewall_firewall": "0.3950"
+  },
+  "per_gb_month": {
+    "aws_db_instance": "0.1270"
+  },
+  "per_month": {
+    "aws_kms_key": "0.80",
+    "aws_secretsmanager_secret": "0.32"
+  },
+  "free": [
+    "aws_subnet",
+    "aws_vpc",
+    "aws_vpc_security_group_ingress_rule",
+    "aws_vpc_security_group_egress_rule",
+    "aws_iam_role"
+  ]
+}
