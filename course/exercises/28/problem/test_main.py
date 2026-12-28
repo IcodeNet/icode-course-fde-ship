@@ -84,6 +84,9 @@ def test_a_real_gate_run_may_name_its_path_and_redirect_its_output():
         "$GITHUB_WORKSPACE/gate_exit.py report.json",
         "~/gate_exit.py report.json",
         "./scripts/gate_exit.py report.json",
+        "python gate_exit.py report.json > gate.log 2>&1",
+        "python gate_exit.py report.json &> gate.log",
+        "./tools!v2/gate_exit.py report.json",
     ):
         assert gate_problems(pipeline(**{"eval-gate": job("test", steps=[{"run": run}])})) == [], run
 

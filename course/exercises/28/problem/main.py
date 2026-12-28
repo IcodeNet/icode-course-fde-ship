@@ -39,12 +39,14 @@ def normalise(condition: str) -> str:
 # two shell commands in one `run` (&&, ||, ;, a pipe or a new line): `gate_exit.py report.json || true` never fails.
 GATE_COMMAND = "gate_exit.py"
 # A step that really runs the gate: gate_exit.py, by a path or through python or python3, in the foreground, as the
-# whole command, with only its arguments (and redirects of its input or output, such as `> gate.log` or
-# `2>/dev/null`, which do not change its exit code) after it, on one line. `echo gate_exit.py`, `… || true`, `…; exit
-# 0`, a pipe, a trailing `&` (which runs it in the background, so the step ends before the gate decides), `!` before
-# it, a second line, and a path that is itself a redirect, such as `true>/tmp/gate_exit.py`, which writes a file and
-# runs nothing, do not match.
-GATE_RUN = re.compile(r"(?:python3?[ \t]+)?(?:[^\s<>&|;!]*/)?gate_exit\.py(?:[ \t]+[^\n&|;!]*)?")
+# whole command, with only its arguments after it, on one line. Redirects of its input or output (`> gate.log`,
+# `2>/dev/null`, `> gate.log 2>&1`, `&> gate.log`) are fine: they do not change its exit code. `echo gate_exit.py`,
+# `… || true`, `…; exit 0`, a pipe, a trailing `&` (which runs it in the background, so the step ends before the gate
+# decides), `!` before it, a second line, and a path that is itself a redirect, such as `true>/tmp/gate_exit.py`,
+# which writes a file and runs nothing, do not match.
+GATE_RUN = re.compile(
+    r"(?:python3?[ \t]+)?(?:[^\s<>&|;!][^\s<>&|;]*/)?gate_exit\.py(?:[ \t]+(?:\d*[<>]&[\d-]|&>|[^\n&|;!])*)?"
+)
 
 Result = Literal["success", "failure", "skipped"]
 

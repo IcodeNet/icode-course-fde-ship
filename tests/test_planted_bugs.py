@@ -674,7 +674,7 @@ PLANTED = [
     (
         "24",
         "a deploy job that names a tag instead of the digest passes",
-        "        if not delivered:",
+        "        if not deploying or not all(uses_digest(step) for step in deploying):",
         "        if False:",
     ),
     (
@@ -710,8 +710,8 @@ PLANTED = [
     (
         "24",
         "a digest echoed by another step counts as deployed",
-        "            delivered = all(uses_digest(step) for step in deploying)",
-        '            delivered = any(BUILT_DIGEST.search(str(step.get("run", ""))) for step in steps)',
+        "        if not deploying or not all(uses_digest(step) for step in deploying):",
+        '        if not any(BUILT_DIGEST.search(str(step.get("run", ""))) for step in steps):',
     ),
     (
         "24",
@@ -740,8 +740,8 @@ PLANTED = [
     (
         "24",
         "a backslash at the end of a line does not join it to the next",
+        '    text = run.replace("\\\\\\n", "")',
         '    text = run.replace("\\\\\\n", " ")',
-        "    text = run",
     ),
     (
         "24",
@@ -758,19 +758,19 @@ PLANTED = [
     (
         "24",
         "a NAME=value setting is read as the program",
-        "    while words and re.fullmatch(",
-        "    while False and re.fullmatch(",
+        '        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0].startswith("-"):',
+        '        if words[0].startswith("-"):',
     ),
     (
         "24",
         "a digest in single quotes counts",
-        "    unquoted = re.sub(r\"'[^']*'\", \"''\", command)",
-        "    unquoted = command",
+        "    text = shell_text(command)\n",
+        "    text = command\n",
     ),
     (
         "24",
         "${DIGEST:?message} is not read as the digest",
-        "(?:[:?+=-][^}}]*)?",
+        "(?::?[?=-][^}}]*)?",
         "",
     ),
     (
@@ -782,8 +782,50 @@ PLANTED = [
     (
         "24",
         "a bare digest is read as a tag",
-        "(?!sha256:)",
+        "(?!sha256:[0-9a-f]{64}(?![\\w.-]))",
         "",
+    ),
+    (
+        "24",
+        "any command that reads the digest counts when no step deploys",
+        "        if not deploying or not all(uses_digest(step) for step in deploying):",
+        "        if deploying and not all(uses_digest(step) for step in deploying):",
+    ),
+    (
+        "24",
+        "a wrapper such as sudo hides deploy.sh",
+        "        elif words[0] in WRAPPERS:",
+        "        elif False:",
+    ),
+    (
+        "24",
+        "an escaped separator cuts the command",
+        '        elif char == "\\\\" and after:\n            current += [char, after]\n            index += 1\n',
+        "",
+    ),
+    (
+        "24",
+        "an apostrophe in double quotes is read as a single quote",
+        '        elif char == "\'" and not quote:',
+        '        elif char == "\'":',
+    ),
+    (
+        "24",
+        "${DIGEST:+other} is read as the digest",
+        "(?::?[?=-][^}}]*)?",
+        "(?:[:?+=-][^}}]*)?",
+    ),
+    (
+        "24",
+        "the & of 2>&1 cuts the command",
+        '        elif char == "&" and ((current and current[-1] in "<>") or after == ">"):',
+        "        elif False:",
+    ),
+    (
+        "24",
+        "sha256:latest is not read as a tag",
+        "(?!sha256:[0-9a-f]{64}(?![\\w.-]))",
+        "(?!sha256:)",
     ),
     (
         "24",
@@ -939,14 +981,20 @@ PLANTED = [
     (
         "28",
         "a redirect to a file named gate_exit.py counts as running the gate",
-        "(?:[^\\s<>&|;!]*/)?gate_exit",
+        "(?:[^\\s<>&|;!][^\\s<>&|;]*/)?gate_exit",
         "(?:\\S*/)?gate_exit",
     ),
     (
         "28",
         "a second line after the gate counts as the gate",
-        "(?:[ \\t]+[^\\n&|;!]*)?",
-        "(?:\\s+[^\\n&|;!]*)?",
+        "(?:[ \\t]+(?:",
+        "(?:\\s+(?:",
+    ),
+    (
+        "28",
+        "2>&1 after the gate's arguments is refused",
+        "\\d*[<>]&[\\d-]|&>|",
+        "",
     ),
     (
         "28",

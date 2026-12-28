@@ -280,34 +280,70 @@ def test_every_command_that_deploys_reads_the_digest_however_the_run_is_written(
         assert found(run, IMAGE="${{ inputs.image }}") == [missing], run
 
 
-def test_a_job_with_no_deploy_script_may_hand_the_digest_to_its_own_program():
+def test_a_job_that_deploys_without_deploy_sh_is_refused_whatever_reads_the_digest():
     staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
-    own = job(
-        {"env": {"DIGEST": DIGEST}, "run": 'cd deploy && ./run.sh "$DIGEST"'},
+    missing = ["live does not deploy needs.build.outputs.digest."]
+    for run in (
+        'cd deploy && ./run.sh "$DIGEST"',
+        'SAVED="$DIGEST"',
+        'export SAVED="$DIGEST"',
+        '/bin/echo "$DIGEST"',
+        'test -n "$DIGEST" && kubectl set image deploy/intake intake=$IMAGE',
+        'echo "deploy $DIGEST"',
+        './scripts/deploy.sh p "$DIGEST"\n./scripts/dep\\\nloy.sh production "$IMAGE"',
+        'dep\\\nloy.sh production "$IMAGE"\n./run.sh "$DIGEST"',
+        # A deploy script after a NAME=value setting is still the deploy, so another program's digest does not count.
+        'REGION=eu-west-2 ./scripts/deploy.sh production "$IMAGE"\n./run.sh "$DIGEST"',
+    ):
+        live = job({"env": {"DIGEST": DIGEST}, "run": run}, environment="production", needs=["build", "stage"])
+        assert promotion_problems(pipeline(stage=staging, live=live)) == missing, run
+
+
+def test_a_wrapper_before_deploy_sh_does_not_hide_it():
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+    missing = "live does not deploy needs.build.outputs.digest."
+    for run in (
+        'sudo ./deploy.sh production "$IMAGE" && ./deploy.sh production "$DIGEST"',
+        'env A=1 ./deploy.sh production "$IMAGE"; ./deploy.sh production "$DIGEST"',
+        'nohup ./deploy.sh production "$IMAGE"\n./deploy.sh production "$DIGEST"',
+    ):
+        live = job({"env": {"DIGEST": DIGEST}, "run": run}, environment="production", needs=["build", "stage"])
+        assert promotion_problems(pipeline(stage=staging, live=live)) == [missing], run
+    tagged = job(
+        {"env": {"DIGEST": DIGEST}, "run": 'sudo -E ./scripts/deploy.sh production intake:latest "$DIGEST"'},
         environment="production",
         needs=["build", "stage"],
     )
-    assert promotion_problems(pipeline(stage=staging, live=own)) == []
-    # A deploy script after a NAME=value setting is still the deploy, so another program's digest does not count.
-    setting = job(
-        {
-            "env": {"DIGEST": DIGEST},
-            "run": 'REGION=eu-west-2 ./scripts/deploy.sh production "$IMAGE"\n./run.sh "$DIGEST"',
-        },
-        environment="production",
-        needs=["build", "stage"],
-    )
-    assert promotion_problems(pipeline(stage=staging, live=setting)) == [
-        "live does not deploy needs.build.outputs.digest."
+    assert promotion_problems(pipeline(stage=staging, live=tagged)) == [
+        "live deploys intake:latest, a tag that can be pushed again; deploy the digest."
     ]
-    echoed = job(
-        {"env": {"DIGEST": DIGEST}, "run": 'cd deploy && echo "$DIGEST"'},
-        environment="production",
-        needs=["build", "stage"],
-    )
-    assert promotion_problems(pipeline(stage=staging, live=echoed)) == [
-        "live does not deploy needs.build.outputs.digest."
-    ]
+
+
+def test_the_shell_s_quotes_escapes_and_expansions_are_read_as_the_shell_reads_them():
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+
+    def found(run):
+        live = job({"env": {"DIGEST": DIGEST}, "run": run}, environment="production", needs=["build", "stage"])
+        return promotion_problems(pipeline(stage=staging, live=live))
+
+    missing = ["live does not deploy needs.build.outputs.digest."]
+    for run in (
+        './scripts/deploy.sh "customer\'s site" "$DIGEST" "manager\'s approval"',
+        "./scripts/deploy.sh production \"'$DIGEST'\"",
+        './scripts/deploy.sh production\\;uk "$DIGEST"',
+        './scripts/deploy.sh production\\&uk "$DIGEST"',
+        './scripts/deploy.sh production\\|uk "$DIGEST"',
+        './scripts/deploy.sh production "$DIGEST" > deploy.log 2>&1',
+        './scripts/deploy.sh 2>&1 production "$DIGEST"',
+        './scripts/deploy.sh pro\\\nduction "$DIGEST"',
+    ):
+        assert found(run) == [], run
+    for run in (
+        './scripts/deploy.sh production "${DIGEST:+other-image}"',
+        "./scripts/deploy.sh production \\$DIGEST",
+        './deploy.sh p "$DIGEST"; echo \\\'x; ./scripts/deploy.sh production "$IMAGE"',
+    ):
+        assert found(run) == missing, run
 
 
 def test_a_registry_with_a_port_and_a_bare_digest_are_read_for_what_they_are():
@@ -321,6 +357,14 @@ def test_a_registry_with_a_port_and_a_bare_digest_are_read_for_what_they_are():
     assert promotion_problems(pipeline(stage=staging, live=ported)) == [
         "live does not deploy needs.build.outputs.digest.",
         "live deploys localhost:5000/team/intake:latest, a tag that can be pushed again; deploy the digest.",
+    ]
+    word = job(
+        {"env": {"DIGEST": DIGEST}, "run": './scripts/deploy.sh production sha256:latest "$DIGEST"'},
+        environment="production",
+        needs=["build", "stage"],
+    )
+    assert promotion_problems(pipeline(stage=staging, live=word)) == [
+        "live deploys sha256:latest, a tag that can be pushed again; deploy the digest."
     ]
     bare = job(
         {"run": "./scripts/deploy.sh production sha256:" + "c" * 64}, environment="production", needs=["build", "stage"]
