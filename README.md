@@ -33,7 +33,11 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 2.4 | Rolling back | The last image that succeeded where you are, deployed again through the same pipeline | The rollback target and the command that starts it | Written |
 | 2.5 | The eval gate as a job | Course 5's gate before every deploy, and nothing that runs past a failed gate | A check of the pipeline, a run played offline, and the gate report's verdict | Written |
 | 2.6 | Recap | What Module 2 solved | | Written |
-| 3 | Secrets and configuration | A secret store read at start-up, rotation without downtime, nothing secret in a log, secret scanning in CI | Secrets the firm controls | Coming soon |
+| 3.1 | A secret store, read at start-up | Secrets by name from a store the service signs in to with no key; refuse to start without them; never in a child process | A start-up read of Secrets Manager, played by moto, with a cache | Written |
+| 3.2 | Rotation without downtime | Two valid keys during the change; the old one revoked only when nothing can hold it | AWS's rotation steps, and a whole rotation played with no failed request | Written |
+| 3.3 | Nothing secret in a log | Secrets by value, and names, emails and UK phone numbers in a normal form, out of every line and traceback | A logging filter | Written |
+| 3.4 | Secret scanning in CI | Every commit of a pull request, not only the last; an allow-list by fingerprint | A scan of a recorded pull request, and a pre-commit hook | Written |
+| 3.5 | Recap | What Module 3 solved | | Written |
 | 4 | Sign-in with OAuth and OIDC | Tokens checked on every request, roles and 403 (signed in but not allowed), the browser's sign-in, one service calling another, an audit log nobody can quietly change | Sign-in, roles and the audit log | Coming soon |
 | 5 | Network limits and data residency | Terraform plans read before anything is created, UK regions only, a private network, an egress allow-list, encryption and retention | The infrastructure, checked | Coming soon |
 | 6 | Cost alerts and handover | An estimate, budgets and alerts as code, alert rules you have tested, a runbook and a restore drill | The handover pack | Coming soon |
@@ -41,7 +45,7 @@ Every lesson connects a concept, the theory with links to official sources, chec
 
 The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. A module that is coming soon is shown by its number; it is listed in the workshop once its steps are written.
 
-**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4; Modules 0 to 2 are written.
+**Read alongside:** the Forward Deployed newsletter's edition 8, "Pilot to production" (Tuesday 26 January 2027), covers the same ground as Modules 0 to 4; Modules 0 to 3 are written.
 
 ## Where this course fits
 

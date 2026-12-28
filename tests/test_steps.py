@@ -89,6 +89,10 @@ LEARNER_FUNCTIONS = {
     "24": ["environment_problems", "promotion_problems", "promotion_refusal"],
     "26": ["running", "last_good", "rollback_command"],
     "28": ["gate_problems", "simulate", "deploy_refusal"],
+    "30": ["fetch", "cached", "load_secrets", "child_environment"],
+    "32": ["start_rotation", "finish_rotation", "revoke_refusal"],
+    "34": ["uk_phone", "phones", "redact", "scrub"],
+    "36": ["commits_in", "scan_commits", "allowlist_problems", "gate"],
 }
 
 
@@ -228,3 +232,13 @@ def test_step_1_1s_review_is_step_0_1s_solution_unchanged():
     assert set(review) == set(solution)
     for name, node in review.items():
         assert ast.dump(node) == ast.dump(solution[name]), name
+
+
+def test_step_3_4s_scan_is_step_0_2s_solution_unchanged():
+    # Step 3.4 runs step 0.2's scan over every commit of a pull request, given as scan.py. The two must not drift apart.
+    for side in ("problem", "solution"):
+        scan = functions(EXERCISES / "36" / side / "scan.py")
+        solution = functions(EXERCISES / "02" / "solution" / "main.py")
+        assert set(scan) == set(solution)
+        for name, node in scan.items():
+            assert ast.dump(node) == ast.dump(solution[name]), (side, name)

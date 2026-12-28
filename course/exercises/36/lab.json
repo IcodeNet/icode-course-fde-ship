@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Secret scanning in CI",
+  "description": "Step 0.2's scan run over every commit of a recorded pull request, so a secret added in one commit and removed in the next still fails; each finding reported once by a fingerprint that does not write the secret down; and an allow-list of reviewed test values with an owner, a reason and a test file.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement commits_in, scan_commits, allowlist_problems and gate in main.py, then run the tests."
+}
