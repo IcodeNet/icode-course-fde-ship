@@ -718,8 +718,8 @@ PLANTED = [
     (
         "18",
         "a query or fragment can stand in for a user name",
-        'URL_PASSWORD = re.compile(r"://[^/?#@\\s:]*:([^/?#@\\s]+)@")',
-        'URL_PASSWORD = re.compile(r"://[^/:@\\s]*:([^/@\\s]+)@")',
+        'URL_PASSWORD = re.compile(rf"://(?:{PIECE}|[^/?#@\\s:$])*:((?:{PIECE}|[^/?#@\\s$])+)@")',
+        'URL_PASSWORD = re.compile(rf"://(?:{PIECE}|[^/@\\s:$])*:((?:{PIECE}|[^/@\\s$])+)@")',
     ),
     (
         "10",
@@ -826,6 +826,24 @@ PLANTED = [
         "a finding is reported again in every later commit",
         "                if mark not in seen:",
         "                if True:",
+    ),
+    (
+        "18",
+        "a Compose reference's ? is read as the end of a URL's user name",
+        'URL_PASSWORD = re.compile(rf"://(?:{PIECE}|[^/?#@\\s:$])*:((?:{PIECE}|[^/?#@\\s$])+)@")',
+        'URL_PASSWORD = re.compile(r"://[^/?#@\\s:]*:([^/?#@\\s]+)@")',
+    ),
+    (
+        "18",
+        "Compose's $$ is not read as one piece, so a { after it hides the URL",
+        'PIECE = r"\\$\\$|\\$\\{[^}]*\\}|\\$(?!\\{)"',
+        'PIECE = r"\\$\\{[^}]*\\}|\\$(?!\\{)"',
+    ),
+    (
+        "18",
+        "a bare $ in a URL's user name hides the password after it",
+        'PIECE = r"\\$\\$|\\$\\{[^}]*\\}|\\$(?!\\{)"',
+        'PIECE = r"\\$\\$|\\$\\{[^}]*\\}"',
     ),
 ]
 

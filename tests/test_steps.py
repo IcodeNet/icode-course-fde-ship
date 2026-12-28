@@ -23,7 +23,10 @@ KEY_PATTERN = re.compile(
 # placeholder, <password> or ${DB_PASSWORD}, which lessons teach is not a secret.
 INVENTED_PASSWORD = "acme-demo-not-a-real-password"
 # The user name and the password hold no `?` or `#`, and the host ends at them: those start a URL's query and fragment.
-CONNECTION_WITH_PASSWORD = re.compile(r"://[^\s/:@?#\"']*:([^\s/@?#\"']+)@([^\s/:?#\"']+)")
+# A Compose interpolation (${DB_USER:?set it}) and Compose's `$$` are read whole first, as step 1.5 reads them, so their
+# `:` and `?` do not end the user name.
+PIECE = r"\$\$|\$\{[^}]*\}|\$(?!\{)"
+CONNECTION_WITH_PASSWORD = re.compile(rf"://(?:{PIECE}|[^\s/:@?#\"'$])*:((?:{PIECE}|[^\s/@?#\"'$])+)@([^\s/:?#\"']+)")
 
 
 def course():
@@ -181,6 +184,12 @@ def test_the_password_check_reads_only_the_part_of_a_url_before_its_query_and_fr
     assert CONNECTION_WITH_PASSWORD.findall("https://docs.acme-law.example#user:pass@section") == []
     found = CONNECTION_WITH_PASSWORD.findall(f"postgresql://intake:{INVENTED_PASSWORD}@db.acme-law.example?ssl=1")
     assert found == [(INVENTED_PASSWORD, "db.acme-law.example")]
+
+
+def test_the_password_check_reads_a_compose_reference_in_the_user_name_whole():
+    for user in ("${DB_USER:?set it}", "$DB_USER", "intake$${x"):
+        found = CONNECTION_WITH_PASSWORD.findall(f"postgresql://{user}:hunter2@db.acme-law.example/intake")
+        assert found == [("hunter2", "db.acme-law.example")], user
 
 
 def test_the_key_check_finds_keys_and_tokens():

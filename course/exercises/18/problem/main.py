@@ -22,7 +22,12 @@ REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*(?::?\?[^}]*)?\}|\$[A-Za-z_][
 # say). Group 1 is the password. The user name and the password hold no `/`, `?` or `#`, which end the part of a URL
 # before its path, query and fragment, so https://host.example?next=a:b@c holds no password. A value can hold more
 # than one URL: look at every match (URL_PASSWORD.finditer), not only the first.
-URL_PASSWORD = re.compile(r"://[^/?#@\s:]*:([^/?#@\s]+)@")
+# A Compose interpolation such as ${DB_USER:?set} is one piece of a user name or a password: its `:` and `?` belong to
+# it, not to the URL, so it is read whole before any delimiter. `$$` is Compose's way to write one `$`, so it is one
+# piece too, and the `{` after it is an ordinary character. Any other `$`, as in $DB_USER, is an ordinary character.
+# A URL with nothing between `:` and `@` (intake:@db) has an empty password: nothing is written, so it is not found.
+PIECE = r"\$\$|\$\{[^}]*\}|\$(?!\{)"
+URL_PASSWORD = re.compile(rf"://(?:{PIECE}|[^/?#@\s:$])*:((?:{PIECE}|[^/?#@\s$])+)@")
 
 # The addresses that only this computer can reach: IPv4's and IPv6's loopback.
 LOOPBACK = frozenset({"127.0.0.1", "::1"})
