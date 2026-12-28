@@ -1459,6 +1459,15 @@ PLANTED = [
     ),
     (
         "44",
+        "the error is read before the browser",
+        '    if browser is None or not secrets.compare_digest(browser, started.browser):\n',
+        '    if "error" in query:\n'
+        '        code = query["error"] if query["error"] in OAUTH_ERRORS else "unknown"\n'
+        '        raise SignInError(f"The identity provider refused the sign-in: {code}.")\n'
+        '    if browser is None or not secrets.compare_digest(browser, started.browser):\n',
+    ),
+    (
+        "44",
         "the error is read before the state",
         '    state = query.get("state")\n',
         '    if "error" in query:\n        raise SignInError("The identity provider refused the sign-in: unknown.")\n    state = query.get("state")\n',
@@ -1474,6 +1483,18 @@ PLANTED = [
         "a code verifier longer than 128 characters is made",
         '    if len(random) > MAX_RANDOM_BYTES:\n        raise ValueError("A code verifier takes at most 96 random bytes, 128 characters.")\n',
         "",
+    ),
+    (
+        "42",
+        "any Authorization header, Basic included, gets invalid_token",
+        '            sent = scheme.lower() == "bearer"',
+        "            sent = bool(authorization)",
+    ),
+    (
+        "42",
+        "a lower-case bearer gets no invalid_token",
+        '            sent = scheme.lower() == "bearer"',
+        '            sent = scheme == "Bearer"',
     ),
     (
         "42",
