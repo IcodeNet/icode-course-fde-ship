@@ -102,7 +102,7 @@ def test_the_restore_plan_replaces_the_database_and_says_why():
 
 
 def test_a_change_inside_a_restore_block_is_a_restore_too():
-    # Changing the time inside an existing restore block writes a path into the block: the plan's afternoon again.
+    # Changing the time inside an existing restore block writes a path into the block: the pilot's afternoon again.
     found = destroy_problems(
         plan(
             resource(

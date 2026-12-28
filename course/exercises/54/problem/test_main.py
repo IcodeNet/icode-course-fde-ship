@@ -171,8 +171,27 @@ def test_a_protocol_with_no_ports_or_other_numbers_is_named_without_reading_them
         )
     )
     assert found == [
-        "aws_vpc_security_group_ingress_rule.gre lets in 47 from the Leicester office; let in TCP on port 443 only.",
+        "aws_vpc_security_group_ingress_rule.gre lets in protocol 47 from the Leicester office; let in TCP on port 443 "
+        "only.",
         "aws_vpc_security_group_ingress_rule.ping lets in icmp from the Leicester office; let in TCP on port 443 only.",
+    ]
+
+
+def test_a_protocol_written_as_a_number_or_missing_is_named_in_words():
+    found = ingress_problems(
+        plan(
+            rule("udp_number", "198.51.100.0/27", proto="17"),
+            rule("missing", "198.51.100.0/27", proto=None),
+            rule("empty", "10.8.0.0/16", proto=""),
+        )
+    )
+    assert found == [
+        "aws_vpc_security_group_ingress_rule.udp_number lets in protocol 17 from the Leicester office; let in TCP on "
+        "port 443 only.",
+        "aws_vpc_security_group_ingress_rule.missing lets in no protocol from the Leicester office; let in TCP on port "
+        "443 only.",
+        "aws_vpc_security_group_ingress_rule.empty lets in no protocol from the firm's VPN; let in TCP on port 443 "
+        "only.",
     ]
 
 
