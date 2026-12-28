@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Roles and 403",
+  "description": "The firm's Entra ID groups mapped to the intake service's roles (intake officer, fee-earner, supervisor, IT admin), each route open to the least set of roles that needs it, a groups overage refused rather than guessed, 403 for a signed-in caller without the role, and a check of the route table itself.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement roles, allowed, decision and table_problems in main.py, then run the tests."
+}
