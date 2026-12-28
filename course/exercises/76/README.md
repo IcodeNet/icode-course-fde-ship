@@ -33,9 +33,9 @@ id: below-estimate
 prompt: The AWS budget is 450 US dollars and the estimate 487.43. What would happen in a normal month?
 options:
   - Nothing; the budget stops the spending at 450
-  - The alerts would fire every month, for a bill that is as planned, and people would learn to ignore them
+  - The alerts would fire every month, for a bill that is as expected, and people would learn to ignore them
   - AWS would raise the budget
-answer: The alerts would fire every month, for a bill that is as planned, and people would learn to ignore them
+answer: The alerts would fire every month, for a bill that is as expected, and people would learn to ignore them
 explanation: >-
   A budget below the estimate turns every alert into noise. Step 6.3 tests that a quiet month raises nothing.
 ```
