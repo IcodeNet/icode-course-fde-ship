@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "One service calling another",
+  "description": "The intake service signs in as itself with the client credentials flow, using a signed assertion from the platform and no client secret, gets a token for the case management system's audience only, keeps it until five minutes before it expires, keeps one token per audience, and never passes a person's token or cookie on.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement token_request, service_token and cms_headers in main.py, then run the tests."
+}

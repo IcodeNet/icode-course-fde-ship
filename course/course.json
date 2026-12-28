@@ -183,6 +183,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-04-sign-in",
+      "title": "Module 4 · Sign-in with OAuth and OIDC",
+      "exercises": [
+        {
+          "id": "token",
+          "title": "Checking a token",
+          "steps": [
+            "40"
+          ]
+        },
+        {
+          "id": "roles",
+          "title": "Roles and 403",
+          "steps": [
+            "42"
+          ]
+        },
+        {
+          "id": "browser-sign-in",
+          "title": "The browser's sign-in",
+          "steps": [
+            "44"
+          ]
+        },
+        {
+          "id": "service-to-service",
+          "title": "One service calling another",
+          "steps": [
+            "46"
+          ]
+        },
+        {
+          "id": "audit-log",
+          "title": "An audit log nobody can quietly change",
+          "steps": [
+            "48"
+          ]
+        },
+        {
+          "id": "module-04-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "49"
+          ]
+        }
+      ]
     }
   ]
 }

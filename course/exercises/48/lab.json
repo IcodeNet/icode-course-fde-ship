@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "An audit log nobody can quietly change",
+  "description": "Every view and change of an enquiry recorded with who, what and when, in UTC; each entry holds the SHA-256 hash of the one before, so an entry edited, removed, added or moved is found, and an anchor kept elsewhere finds entries cut from the end; no client's words in the log, only the enquiry's number and the names of the fields a change touched.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement entry_hash, record and verify in main.py, then run the tests."
+}
