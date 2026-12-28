@@ -41,6 +41,24 @@ DEPLOY_ACTION = re.compile(r"\bdeploy\b", re.IGNORECASE)
 # Words that run the command after them: `sudo ./deploy.sh …` still runs deploy.sh. Their own options (-E, -i) and,
 # after env, its NAME=value settings are skipped too.
 WRAPPERS = frozenset({"env", "sudo", "exec", "command", "time", "nohup"})
+# The options of a wrapper that take the next word as their value: `sudo -u deployer ./deploy.sh` runs deploy.sh as
+# the user deployer, so deployer is skipped with -u. Written as one word (-udeployer, --user=deployer), an option is
+# one word to skip. env's -S (--split-string) is apart: its value is the command itself, split into words
+# (SPLIT_STRING). From sudo's manual (https://www.sudo.ws/docs/man/sudo.man/), GNU env's
+# (https://www.gnu.org/software/coreutils/manual/html_node/env-invocation.html) and GNU time's
+# (https://www.gnu.org/software/time/).
+VALUE_OPTIONS = {
+    "sudo": frozenset(
+        {"-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "--close-from"}
+        | {"-D", "--chdir", "-T", "--command-timeout", "-U", "--other-user"}
+    ),
+    "env": frozenset({"-u", "--unset", "-C", "--chdir"}),
+    "time": frozenset({"-o", "--output", "-f", "--format"}),
+}
+SPLIT_STRING = frozenset({"-S", "--split-string"})
+# The shell's own words that come before a command on the same line: `then ./deploy.sh …` and `{ ./deploy.sh …; }`
+# run deploy.sh. ( is cut at in `commands`, so it never starts a word.
+SHELL_WORDS = frozenset({"if", "then", "elif", "else", "while", "until", "do", "!", "{"})
 
 
 class Deploy(BaseModel):
@@ -99,45 +117,62 @@ def needs(job: dict[str, Any]) -> list[str]:
 
 
 def commands(run: str) -> list[str]:
-    """The shell commands of a `run`, as the shell cuts them: a backslash at the end of a line joins it to the next
-    (with nothing between); outside quotes a backslash keeps the next character as text (`production\\;uk` is one
-    word); the text is cut at &&, &, ||, |, ; and new lines outside quotes, but not at the & of a redirect such as
-    2>&1 or &>; and a # that starts a word outside quotes starts a comment, which is dropped. Inside double quotes an
-    apostrophe is plain text. Empty commands are left out."""
-    text = run.replace("\\\n", "")
+    """The shell commands of a `run`, as the shell cuts them, empty ones left out:
+    - a backslash at the end of a line joins it to the next, with nothing between, outside quotes and inside double
+      quotes; inside single quotes both stay as text. An escaped backslash (`\\\\`) at the end of a line is a
+      backslash, and the new line after it ends the command;
+    - outside quotes a backslash keeps the next character as text (`production\\;uk` is one word), and inside double
+      quotes an apostrophe is plain text;
+    - the text is cut at &&, &, ||, |, ; and new lines outside quotes, but not at the & of a redirect such as 2>&1
+      or &>;
+    - it is cut at ( and ) outside quotes, so `( ./deploy.sh … )` holds the command ./deploy.sh. A command
+      substitution, $( … ) or backticks, is not read: the $( and the backticks stay in the command around them;
+    - a # that starts a word outside quotes starts a comment, which is dropped."""
     found: list[str] = []
     current: list[str] = []
     quote = ""
     index = 0
-    while index < len(text):
-        char = text[index]
-        after = text[index + 1] if index + 1 < len(text) else ""
-        if quote:
+    while index < len(run):
+        char = run[index]
+        after = run[index + 1] if index + 1 < len(run) else ""
+        cut = False
+        if quote == "'":
             current.append(char)
-            if char == quote:
+            if char == "'":
                 quote = ""
-            elif char == "\\" and quote == '"' and after:
-                current.append(after)
-                index += 1
+        elif char == "\\" and after == "\n":
+            index += 2
+            continue
         elif char == "\\" and after:
             current += [char, after]
             index += 1
+        elif quote:
+            current.append(char)
+            if char == quote:
+                quote = ""
         elif char in "'\"":
             quote = char
             current.append(char)
         elif char == "#" and (not current or current[-1].isspace()):
-            while index < len(text) and text[index] != "\n":
+            while index < len(run) and run[index] != "\n":
                 index += 1
             continue
         elif char == "&" and ((current and current[-1] in "<>") or after == ">"):
             current.append(char)
+        elif char == "$" and after == "(":
+            current += [char, after]
+            index += 1
+        elif char in "()":
+            cut = True
         elif char in "&|;\n":
-            found.append("".join(current))
-            current = []
+            cut = True
             if after == char and char in "&|":
                 index += 1
         else:
             current.append(char)
+        if cut:
+            found.append("".join(current))
+            current = []
         index += 1
     found.append("".join(current))
     return [command.strip() for command in found if command.strip()]
@@ -171,20 +206,35 @@ def shell_text(command: str) -> str:
 
 
 def program(command: str) -> str:
-    """The program a command runs, as the shell reads words (quotes taken off): its first word after any NAME=value
-    settings and any WRAPPERS with their options (and env's own settings), or "" when there is none."""
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        words = command.split()
+    """The program a command runs, as the shell reads words (quotes taken off): its first word after any SHELL_WORDS,
+    any NAME=value settings and any WRAPPERS with their options (an option in VALUE_OPTIONS with the word after it),
+    and env's own settings, or "" when there is none. After env's -S, the word after it is split into words, which
+    come first: `env -S './deploy.sh p' "$DIGEST"` runs ./deploy.sh."""
+    words = split(command)
+    wrapper = ""
     while words:
-        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0].startswith("-"):
+        if wrapper == "env" and words[0] in SPLIT_STRING:
+            words = split(words[1]) + words[2:] if len(words) > 1 else []
+        elif words[0] in VALUE_OPTIONS.get(wrapper, ()):
+            words = words[2:]
+        elif re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0].startswith("-"):
             words = words[1:]
         elif words[0] in WRAPPERS:
+            wrapper = words[0]
+            words = words[1:]
+        elif words[0] in SHELL_WORDS:
             words = words[1:]
         else:
             break
     return words[0] if words else ""
+
+
+def split(text: str) -> list[str]:
+    """A command's words as the shell splits them, quotes taken off; split at spaces when a quote is not closed."""
+    try:
+        return shlex.split(text)
+    except ValueError:
+        return text.split()
 
 
 def deploys_with(command: str) -> bool:
@@ -193,11 +243,28 @@ def deploys_with(command: str) -> bool:
     return name == DEPLOY_PROGRAM or name.endswith("/" + DEPLOY_PROGRAM)
 
 
+def arguments(command: str) -> str:
+    """The text of a command after its program's first appearance in it (program), or "" when the program is not
+    written there as it is (as in `./dep\\loy.sh`), so nothing before the program counts as its arguments. A quote
+    around the program (`'./deploy.sh'`) is part of the program, not of its arguments."""
+    name = program(command)
+    at = command.find(name) if name else -1
+    if at < 0:
+        return ""
+    end = at + len(name)
+    if at > 0 and command[at - 1] in "'\"" and command[end : end + 1] == command[at - 1]:
+        end += 1
+    return command[end:]
+
+
 def reads_digest(command: str, step: dict[str, Any]) -> bool:
     """True when a command hands the shell the built digest: it holds BUILT_DIGEST (GitHub puts the value in before
     the shell runs), or it reads, where the shell expands it (shell_text), a name the step's `env` maps to
     BUILT_DIGEST: $NAME, ${NAME}, or ${NAME:?message}, ${NAME:-default} and ${NAME:=default}, which give the value
-    when it is set. ${NAME:+other} gives `other`, not the digest; '$DIGEST' in single quotes is the text $DIGEST."""
+    when it is set. ${NAME:+other} gives `other`, not the digest; '$DIGEST' in single quotes is the text $DIGEST.
+    Only deploy.sh's own arguments count, the text after its program (arguments): in `sudo -u "$DIGEST" ./deploy.sh
+    p "$IMAGE"` sudo reads the digest, and deploy.sh never gets it."""
+    command = arguments(command)
     if BUILT_DIGEST.search(command):
         return True
     text = shell_text(command)
@@ -208,8 +275,8 @@ def reads_digest(command: str, step: dict[str, Any]) -> bool:
 
 
 def deploys(step: dict[str, Any]) -> bool:
-    """True when a step deploys: it uses an action with DEPLOY_ACTION in its name (without its ref), or a command of
-    its `run` runs the deploy program (deploys_with)."""
+    """True when a step deploys: it uses an action with DEPLOY_ACTION in its name (without its ref), a command of its
+    `run` runs the deploy program (deploys_with)."""
     action = str(step.get("uses", "")).rpartition("@")[0]
     if DEPLOY_ACTION.search(action):
         return True
