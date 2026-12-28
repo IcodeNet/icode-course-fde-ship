@@ -59,9 +59,9 @@ id: recap-owner
 prompt: Steps 6.2 and 6.5 both refuse something that reaches only the engineer. What is the same mistake in both?
 options:
   - Using the wrong cloud
-  - Leaving with the builder something the customer needs after the handover: an alert in step 6.2, an account or a key in step 6.5
+  - Leaving with the builder something the customer needs after the handover, such as an alert in step 6.2, or an account or a key in step 6.5
   - Rounding the estimate too early
-answer: Leaving with the builder something the customer needs after the handover: an alert in step 6.2, an account or a key in step 6.5
+answer: Leaving with the builder something the customer needs after the handover, such as an alert in step 6.2, or an account or a key in step 6.5
 explanation: >-
   After the handover, anything that still depends on the builder is a way for the service to fail with nobody there.
 ```
