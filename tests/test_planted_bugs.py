@@ -1262,8 +1262,8 @@ PLANTED = [
     (
         "44",
         "the provider's own description is shown",
-        "{query['error']}",
-        "{query.get('error_description', query['error'])}",
+        '        code = query["error"] if query["error"] in OAUTH_ERRORS else "unknown"\n',
+        '        code = query.get("error_description", query["error"])\n',
     ),
     (
         "46",
@@ -1330,6 +1330,42 @@ PLANTED = [
         "the first entry need not start from genesis",
         "    expected = GENESIS\n",
         "    expected = log[0].prev if log else GENESIS\n",
+    ),
+    (
+        "44",
+        "an error code is shown as it arrives",
+        '        code = query["error"] if query["error"] in OAUTH_ERRORS else "unknown"\n',
+        '        code = query["error"]\n',
+    ),
+    (
+        "44",
+        "the error is read before the state",
+        '    state = query.get("state")\n',
+        '    if "error" in query:\n        raise SignInError("The identity provider refused the sign-in: unknown.")\n    state = query.get("state")\n',
+    ),
+    (
+        "44",
+        "an ID token with no nonce is accepted",
+        '    if claims.get("nonce") != started.nonce:',
+        '    if claims.get("nonce", started.nonce) != started.nonce:',
+    ),
+    (
+        "44",
+        "a code verifier longer than 128 characters is made",
+        '    if len(random) > MAX_RANDOM_BYTES:\n        raise ValueError("A code verifier takes at most 96 random bytes, 128 characters.")\n',
+        "",
+    ),
+    (
+        "42",
+        "a bad token gets a 401 with no invalid_token",
+        '(\', error="invalid_token"\' if sent else "")',
+        '""',
+    ),
+    (
+        "46",
+        "an expires_in of inf, nan or below 0 is cached",
+        "    if not math.isfinite(seconds) or seconds <= 0:",
+        "    if False:",
     ),
 ]
 

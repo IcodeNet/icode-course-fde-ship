@@ -6,6 +6,7 @@ The firm's token endpoint is played in memory by the tests. No identity provider
 `python main.py`.
 """
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -58,6 +59,9 @@ def service_token(cache: TokenCache, audience: str, now: float) -> str:
     The cached one while `now` is earlier than REFRESH_BEFORE_S before it expires. Otherwise a new one: post
     token_request(audience, cache.assertion()), keep (access_token, now + expires_in) under `audience`, and give it.
     A token for one audience is never given for another. TokenEndpointError is left to the caller.
+
+    An `expires_in` that is not a number, or not a finite number above 0 ("inf" would keep a token for ever):
+    raise TokenEndpointError("The token endpoint gave no usable expires_in."), and cache nothing.
     """
     raise NotImplementedError("Not implemented: service_token")
 
