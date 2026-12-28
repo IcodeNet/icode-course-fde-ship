@@ -230,6 +230,32 @@ def test_the_merge_ref_the_merge_commit_and_a_fetch_by_number_are_the_pull_reque
     assert found == [f"{name}: {PRT}" for name in ("merge", "sha", "head", "fetch")]
 
 
+def test_a_run_step_that_brings_in_the_head_the_branch_or_the_fork_is_the_pull_requests_code():
+    checkout = {"uses": f"actions/checkout@{SHA}"}
+    fork = "${{ github.event.pull_request.head.repo.full_name }}"
+    jobs = {
+        "sha": job(
+            checkout,
+            {"run": "git fetch origin ${{ github.event.pull_request.head.sha }} && git checkout FETCH_HEAD"},
+            {"run": "make test"},
+        ),
+        "branch": job(checkout, {"run": "git checkout ${{ github.head_ref }}"}, {"run": "npm ci"}),
+        "clone": job({"run": f"git clone https://github.com/{fork} pr && cd pr && make"}),
+        "cli": job({"run": "gh pr checkout ${{ github.event.number }} && python main.py"}),
+        "lines": job({"run": "gh pr checkout 7\npython main.py"}),
+    }
+    found = pull_request_target_problems({"on": "pull_request_target", "jobs": jobs})
+    assert found == [f"{name}: {PRT}" for name in ("sha", "branch", "clone", "cli", "lines")]
+
+
+def test_the_pull_requests_code_brought_in_last_and_alone_is_data_only():
+    jobs = {
+        "checkout": job({"run": "make"}, {"uses": f"actions/checkout@{SHA}", "with": {"ref": HEAD_SHA}}),
+        "fetch": job({"run": "make"}, {"run": "git fetch origin ${{ github.event.pull_request.head.sha }}"}),
+    }
+    assert pull_request_target_problems({"on": "pull_request_target", "jobs": jobs}) == []
+
+
 def test_the_base_code_or_the_pull_requests_code_as_data_only_is_fine():
     jobs = {
         "base": job({"uses": f"actions/checkout@{SHA}"}, {"run": "make"}),

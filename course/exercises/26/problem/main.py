@@ -41,8 +41,11 @@ def deploy_record(name: str) -> list[Deploy]:
 
 
 def history(deploys: list[Deploy], environment: str) -> list[Deploy]:
-    """The deploys to one environment, oldest first by `at`. Two at the same moment keep the record's order."""
-    return sorted((deploy for deploy in deploys if deploy.environment == environment), key=lambda deploy: deploy.at)
+    """The deploys to one environment, oldest first by `at`. Two at the same moment are put in order by `run_id`:
+    GitHub's run ids grow over time, so the later run is the later deploy, whatever order the record's lines are in.
+    """
+    found = (deploy for deploy in deploys if deploy.environment == environment)
+    return sorted(found, key=lambda deploy: (deploy.at, deploy.run_id))
 
 
 def running(deploys: list[Deploy], environment: str) -> Deploy | None:
@@ -64,7 +67,10 @@ def last_good(deploys: list[Deploy], environment: str) -> Deploy | None:
 def rollback_command(deploys: list[Deploy], environment: str) -> str:
     """The command that rolls `environment` back to last_good, through the same deploy as any other release:
 
-    "gh workflow run rollback.yml -f environment=<environment> -f digest=<digest>"
+    "gh workflow run rollback.yml -f environment=<environment> -f digest=<digest> -f from=<running digest>"
+
+    `from` is the digest the person saw running. The workflow checks it again once it holds the environment's
+    concurrency lock, so a release that finished in the meantime is not undone by an out-of-date target.
 
     Raises RollbackError "Nothing runs in <environment>, so there is nothing to roll back." when nothing has been
     deployed there, and "<environment> has no earlier image that succeeded there; fix forward instead." when

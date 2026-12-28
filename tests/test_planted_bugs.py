@@ -529,7 +529,7 @@ PLANTED = [
     (
         "20",
         "a pull_request_target job that runs the pull request's code passes",
-        "if fetched and fetched[0] < len(steps) - 1:",
+        "if fetched and (fetched[0] < len(steps) - 1 or any(runs_more(steps[index]) for index in fetched)):",
         "if False:",
     ),
     (
@@ -555,6 +555,18 @@ PLANTED = [
         "a fetch of pull/<number> without refs/ before it is missed",
         'PR_FETCH = re.compile(r"gh pr checkout|\\bpull/(?:\\d|\\$\\{\\{)")',
         'PR_FETCH = re.compile(r"gh pr checkout|refs/pull/")',
+    ),
+    (
+        "20",
+        "a head expression in a run step is not read",
+        '        where = str(step.get("run", ""))\n',
+        '        return PR_FETCH.search(str(step.get("run", ""))) is not None\n',
+    ),
+    (
+        "20",
+        "a step that fetches and runs in one command is missed",
+        " or any(runs_more(steps[index]) for index in fetched)",
+        "",
     ),
     (
         "20",
@@ -596,8 +608,14 @@ PLANTED = [
     (
         "22",
         "a Deny statement does not win",
-        '    return "Allow" in effects and "Deny" not in effects',
-        '    return "Allow" in effects',
+        "    return allowed and not denied",
+        "    return allowed",
+    ),
+    (
+        "22",
+        "a Deny the check cannot read is dropped",
+        'statement.get("Effect") == "Deny" and may_apply(statement, claims)',
+        'statement.get("Effect") == "Deny" and applies(statement, claims)',
     ),
     (
         "22",
@@ -626,14 +644,32 @@ PLANTED = [
     (
         "24",
         "a deploy job that names a tag instead of the digest passes",
-        "if not any(BUILT_DIGEST.search(value) for value in values):",
+        "if not any(uses_digest(step) for step in steps):",
         "if False:",
     ),
     (
         "24",
-        "a digest passed through env is not read",
+        "a digest read through env is not seen by the check for a direct need of build",
         'for key in ("with", "env")',
         'for key in ("with",)',
+    ),
+    (
+        "24",
+        "a job that waits for build through another job may read its output",
+        'and "build" not in needs(jobs[name]):',
+        'and "build" not in upstream(workflow, name):',
+    ),
+    (
+        "24",
+        "a digest set in env and never read counts as deployed",
+        '    return any(re.search(rf"\\$(?:{re.escape(name)}\\b|\\{{{re.escape(name)}\\}})", run) for name in names)',
+        "    return bool(names)",
+    ),
+    (
+        "24",
+        "an image named by a tag in a deploy command passes",
+        "for image in IMAGE_TAG.findall(run)]",
+        "for image in []]",
     ),
     (
         "24",
@@ -662,6 +698,12 @@ PLANTED = [
     ),
     (
         "26",
+        "the rollback command leaves out the digest that was running",
+        " -f from={now.digest}",
+        "",
+    ),
+    (
+        "26",
         "a rollback to a release that failed its checks",
         'if deploy.status == "succeeded" and deploy.digest != now.digest]',
         "if deploy.digest != now.digest]",
@@ -669,8 +711,14 @@ PLANTED = [
     (
         "26",
         "the record is read in the file's order, not by time",
-        "    return sorted((deploy for deploy in deploys if deploy.environment == environment), key=lambda deploy: deploy.at)",
-        "    return [deploy for deploy in deploys if deploy.environment == environment]",
+        "    return sorted(found, key=lambda deploy: (deploy.at, deploy.run_id))",
+        "    return list(found)",
+    ),
+    (
+        "26",
+        "two deploys at the same moment keep the file's order",
+        "    return sorted(found, key=lambda deploy: (deploy.at, deploy.run_id))",
+        "    return sorted(found, key=lambda deploy: deploy.at)",
     ),
     (
         "26",
@@ -681,8 +729,8 @@ PLANTED = [
     (
         "26",
         "an image proved only in staging is a production rollback target",
-        "    return sorted((deploy for deploy in deploys if deploy.environment == environment), key=lambda deploy: deploy.at)",
-        "    return sorted(deploys, key=lambda deploy: deploy.at)",
+        "    found = (deploy for deploy in deploys if deploy.environment == environment)",
+        "    found = (deploy for deploy in deploys)",
     ),
     (
         "28",
@@ -719,6 +767,36 @@ PLANTED = [
         "continue-on-error on a step of the gate is refused only when it is the literal true",
         '        if step.get("continue-on-error", False) is not False:',
         '        if step.get("continue-on-error") is True:',
+    ),
+    (
+        "28",
+        "!success() in a deploy's if is not refused",
+        '|!\\s*success\\s*\\(\\s*\\)")',
+        '")',
+    ),
+    (
+        "28",
+        "!success() is simulated as success()",
+        '        elif "!success()" in condition:\n            runs = any(result != "success" for result in before)\n',
+        "",
+    ),
+    (
+        "28",
+        "the simulator keeps the spaces in an if",
+        'condition = re.sub(r"\\s+", "", str(jobs[name].get("if", "")))',
+        'condition = str(jobs[name].get("if", ""))',
+    ),
+    (
+        "28",
+        "a gate step that ends in || true counts as the gate",
+        " and not JOINS.search(run)\n",
+        "\n",
+    ),
+    (
+        "28",
+        "a gate step with an if counts as the gate",
+        'if "if" not in step and GATE_COMMAND',
+        "if GATE_COMMAND",
     ),
     (
         "28",

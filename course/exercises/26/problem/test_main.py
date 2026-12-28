@@ -26,9 +26,14 @@ def test_running_goes_by_time_not_by_the_records_order():
     assert running(record, "production").digest == B
 
 
-def test_two_deploys_at_the_same_moment_keep_the_records_order():
-    record = [deploy(A, "2027-01-11T15:00:00Z"), deploy(B, "2027-01-11T15:00:00Z")]
-    assert running(record, "production").digest == B
+def test_two_deploys_at_the_same_moment_go_by_run_id_not_by_the_records_order():
+    first = deploy(A, "2027-01-11T15:00:00Z", status="failed").model_copy(update={"run_id": 7})
+    later = deploy(B, "2027-01-11T15:00:00Z").model_copy(update={"run_id": 9})
+    for record in ([first, later], [later, first]):
+        assert running(record, "production").digest == B
+    good = deploy(C, "2027-01-11T14:00:00Z")
+    for record in ([good, first, later], [good, later, first]):
+        assert last_good(record, "production").digest == C
 
 
 def test_times_in_other_zones_are_compared_as_moments():
@@ -104,9 +109,11 @@ def test_nothing_earlier_that_succeeded_means_no_target():
 def test_the_command_runs_the_rollback_workflow_with_the_target_digest():
     record = deploy_record("deploys.json")
     assert rollback_command(record, "production") == (
-        f"gh workflow run rollback.yml -f environment=production -f digest={B}"
+        f"gh workflow run rollback.yml -f environment=production -f digest={B} -f from={D}"
     )
-    assert rollback_command(record, "staging") == f"gh workflow run rollback.yml -f environment=staging -f digest={B}"
+    assert rollback_command(record, "staging") == (
+        f"gh workflow run rollback.yml -f environment=staging -f digest={B} -f from={D}"
+    )
 
 
 def test_nothing_to_roll_back_or_nothing_to_roll_back_to_is_said_plainly():

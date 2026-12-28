@@ -28,20 +28,21 @@ WRITE_NEEDS: dict[str, frozenset[str]] = {
 # The firm's order of jobs: (job, the job it must wait for, directly or through others).
 ORDER = (("build", "test"), ("scan", "build"))
 
-# Text in a checkout's `ref` or `repository` that names the pull request's own code, not the base repository's: its
-# head (sha, ref or the fork's repository), its branch, the merge commit GitHub makes of it with the base, or its
-# number, which a ref such as refs/pull/<number>/merge is built from.
+# Text in a checkout's `ref` or `repository`, or in a `run` command, that names the pull request's own code, not the
+# base repository's: its head (sha, ref or the fork's repository), its branch, or the merge commit GitHub makes of it
+# with the base. Its number alone is not here: `gh pr comment ${{ github.event.number }}` brings in no code, and a
+# ref built from the number is matched by PR_FETCH.
 PR_CODE = (
-    "github.event.pull_request.head",
+    "github.event.pull_request.head.",
     "github.head_ref",
     "github.event.pull_request.merge_commit_sha",
-    "github.event.pull_request.number",
-    "github.event.number",
 )
 # A command or a ref that fetches the pull request's own code: `gh pr checkout`, or GitHub's pull request refs,
 # pull/<number>/head and pull/<number>/merge (with or without refs/ before them), the number written as digits or as
 # an expression.
 PR_FETCH = re.compile(r"gh pr checkout|\bpull/(?:\d|\$\{\{)")
+# What joins two shell commands in one `run`: &&, ||, ;, a pipe, or a new line.
+JOINS = re.compile(r"&&|\|\|?|;|\n")
 
 
 def load_workflow(name: str) -> dict[str, Any]:
@@ -123,18 +124,27 @@ def permission_problems(workflow: dict[str, Any]) -> list[str]:
 
 def fetches_pr_code(step: dict[str, Any]) -> bool:
     """True when a step brings the pull request's own code onto the runner: actions/checkout with a `ref` or a
-    `repository` that names it (PR_CODE) or one of its refs (PR_FETCH), or a `run` command that fetches it
-    (PR_FETCH)."""
+    `repository` that names it (PR_CODE) or one of its refs (PR_FETCH), or a `run` command that names it (PR_CODE:
+    a fetch, a checkout or a clone of its head, branch or fork) or fetches it (PR_FETCH)."""
     if "uses" in step and action(str(step["uses"])) == "actions/checkout":
         settings = step.get("with") or {}
         where = f"{settings.get('ref', '')} {settings.get('repository', '')}"
-        return any(marker in where for marker in PR_CODE) or PR_FETCH.search(where) is not None
-    return PR_FETCH.search(str(step.get("run", ""))) is not None
+    else:
+        where = str(step.get("run", ""))
+    return any(marker in where for marker in PR_CODE) or PR_FETCH.search(where) is not None
+
+
+def runs_more(step: dict[str, Any]) -> bool:
+    """True when a `run` step holds more than one command (JOINS between two that are not empty), so it can fetch
+    the code and run it in the same step: `gh pr checkout 7 && python main.py`."""
+    commands = [part for part in JOINS.split(str(step.get("run", ""))) if part.strip()]
+    return len(commands) > 1
 
 
 def pull_request_target_problems(workflow: dict[str, Any]) -> list[str]:
     """When `pull_request_target` starts the workflow, one line per job that brings the pull request's own code onto
-    the runner (fetches_pr_code) and has any step after that one, in the file's order:
+    the runner (fetches_pr_code) and then may run it, in the file's order: a step comes after the first one that
+    brings it in, or a step that brings it in also runs more commands itself (runs_more), wherever it is.
 
     "<job>: on pull_request_target, checks out the pull request's own code and then runs more steps, with the base
     repository's secrets and token; use pull_request, or treat the code as data only."

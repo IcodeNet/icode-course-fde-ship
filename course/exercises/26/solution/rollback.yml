@@ -15,6 +15,10 @@ on:
         description: The image to go back to, by digest, from the deploy record
         required: true
         type: string
+      from:
+        description: The digest the person saw running when they chose the target
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -37,7 +41,15 @@ jobs:
           role-to-assume: arn:aws:iam::000000000000:role/acme-law-intake-deploy-${{ inputs.environment }}
           aws-region: eu-west-2
       # A person typed these inputs, so they reach the shell as environment variables, never pasted into the
-      # command; the script refuses anything that is not sha256: and 64 hexadecimal characters.
+      # command. Inside the concurrency lock, the firm's check refuses unless the environment still runs FROM (no
+      # release finished while the rollback waited) and DIGEST is a deploy that succeeded in that environment in
+      # the deploy record (not just any image in the registry); both scripts refuse anything that is not sha256:
+      # and 64 hexadecimal characters.
+      - env:
+          TARGET: ${{ inputs.environment }}
+          DIGEST: ${{ inputs.digest }}
+          FROM: ${{ inputs.from }}
+        run: ./scripts/check-rollback.sh "$TARGET" "$DIGEST" "$FROM"
       - env:
           TARGET: ${{ inputs.environment }}
           DIGEST: ${{ inputs.digest }}

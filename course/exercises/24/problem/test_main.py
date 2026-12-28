@@ -119,6 +119,7 @@ def test_the_pilots_production_builds_again_and_skips_staging():
     assert promotion_problems(load("deploy-pilot.yml")) == [
         "deploy-production builds an image; deploy the digest the build job pushed.",
         "deploy-production does not deploy needs.build.outputs.digest.",
+        "deploy-production deploys acme-law/intake:latest, a tag that can be pushed again; deploy the digest.",
         "deploy-production does not wait for build.",
         "deploy-production does not wait for deploy-staging, so production can run an image staging never ran.",
     ]
@@ -132,7 +133,7 @@ def test_a_workflow_with_no_deploy_jobs_says_so():
 
 def test_an_environment_may_be_a_name_or_a_mapping():
     staging = job({"run": f"./deploy.sh {DIGEST}"}, environment={"name": "staging"}, needs="build")
-    production = job({"run": f"./deploy.sh {DIGEST}"}, environment="production", needs=["stage"])
+    production = job({"run": f"./deploy.sh {DIGEST}"}, environment="production", needs=["build", "stage"])
     assert promotion_problems(pipeline(stage=staging, live=production)) == []
 
 
@@ -142,10 +143,11 @@ def test_any_build_in_a_deploy_job_is_named():
         {"run": "docker buildx build --push ."},
         {"run": "docker image build ."},
         {"uses": "docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc", "with": {"push": True}},
+        {"uses": "Docker/Build-Push-Action@c3c9e263c25d99ce0380d002d59b67737d91b0dc"},
     ]
     for step in builds:
         staging = job(step, {"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
-        production = job({"run": f"./deploy.sh {DIGEST}"}, environment="production", needs="stage")
+        production = job({"run": f"./deploy.sh {DIGEST}"}, environment="production", needs=["build", "stage"])
         assert promotion_problems(pipeline(stage=staging, live=production)) == [
             "stage builds an image; deploy the digest the build job pushed."
         ], step
@@ -160,7 +162,7 @@ def test_the_digest_may_be_named_in_a_run_an_input_or_an_env_with_or_without_spa
         {"run": "./deploy.sh ${{   needs.build.outputs.digest   }}"},
     ):
         staging = job(step, environment="staging", needs="build")
-        production = job(step, environment="production", needs="stage")
+        production = job(step, environment="production", needs=["build", "stage"])
         assert promotion_problems(pipeline(stage=staging, live=production)) == [], step
 
 
@@ -172,24 +174,60 @@ def test_a_tag_or_another_output_is_not_the_built_digest():
         {"env": {"DIGEST": "${{ needs.build.outputs.tag }}"}, "run": './deploy.sh "$DIGEST"'},
     ):
         staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
-        production = job(step, environment="production", needs="stage")
+        production = job(step, environment="production", needs=["build", "stage"])
         assert promotion_problems(pipeline(stage=staging, live=production)) == [
             "live does not deploy needs.build.outputs.digest."
         ], step
 
 
-def test_waiting_for_build_and_staging_may_be_through_other_jobs():
-    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="scan")
+def test_waiting_for_staging_may_be_through_other_jobs_but_build_is_needed_directly():
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs=["build", "scan"])
     smoke = job({"run": "./smoke.sh"}, needs="stage")
-    production = job({"run": f"./deploy.sh {DIGEST}"}, environment="production", needs="smoke")
+    production = job({"run": f"./deploy.sh {DIGEST}"}, environment="production", needs=["build", "smoke"])
     found = pipeline(scan=job({"run": "x"}, needs="build"), stage=staging, smoke=smoke, live=production)
     assert promotion_problems(found) == []
+
+
+def test_reading_builds_digest_through_another_job_gives_an_empty_value():
+    # GitHub's needs context holds only the jobs a job needs directly, so needs.build is empty here.
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="scan")
+    production = job(
+        {"env": {"DIGEST": DIGEST}, "run": './deploy.sh "$DIGEST"'}, environment="production", needs="stage"
+    )
+    found = pipeline(scan=job({"run": "x"}, needs="build"), stage=staging, live=production)
+    assert promotion_problems(found) == [
+        "stage reads needs.build.outputs.digest but does not need build directly, so the value is empty.",
+        "live reads needs.build.outputs.digest but does not need build directly, so the value is empty.",
+    ]
+
+
+def test_the_digest_must_reach_the_command_that_deploys():
+    latest = "./scripts/deploy.sh production acme-law/intake:latest"
+    for steps in (
+        ({"run": f"echo {DIGEST}"}, {"run": latest}),
+        ({"env": {"DIGEST": DIGEST}, "run": latest},),
+    ):
+        staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+        production = job(*steps, environment="production", needs=["build", "stage"])
+        found = promotion_problems(pipeline(stage=staging, live=production))
+        assert "live deploys acme-law/intake:latest, a tag that can be pushed again; deploy the digest." in found
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+    unread = job(
+        {"env": {"DIGEST": DIGEST}, "run": "./deploy.sh $DIGESTS"}, environment="production", needs=["build", "stage"]
+    )
+    assert promotion_problems(pipeline(stage=staging, live=unread)) == [
+        "live does not deploy needs.build.outputs.digest."
+    ]
+    braced = job(
+        {"env": {"IMAGE": DIGEST}, "run": "./deploy.sh ${IMAGE}"}, environment="production", needs=["build", "stage"]
+    )
+    assert promotion_problems(pipeline(stage=staging, live=braced)) == []
 
 
 def test_every_staging_job_must_come_before_production():
     eu = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
     uk = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
-    production = job({"run": f"./deploy.sh {DIGEST}"}, environment="production", needs=["eu"])
+    production = job({"run": f"./deploy.sh {DIGEST}"}, environment="production", needs=["build", "eu"])
     assert promotion_problems(pipeline(eu=eu, uk=uk, live=production)) == [
         "live does not wait for uk, so production can run an image staging never ran."
     ]

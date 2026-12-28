@@ -148,7 +148,7 @@ def test_no_condition_holds_for_every_token():
 # trusts: an Allow that applies, and no Deny that applies.
 
 
-def test_the_firms_role_trusts_only_the_production_deploy_job():
+def test_the_firms_role_trusts_only_the_production_environment():
     policy = load("trust-policy.json")
     assert trusts(policy, claims())
     for sub in (MAIN, "repo:acme-law/intake:pull_request", "repo:acme-law/intake-tools:environment:production"):
@@ -181,6 +181,26 @@ def test_a_deny_that_applies_wins():
     other = statement({"StringEquals": {SUB: MAIN}}, effect="Deny")
     assert trusts(role(statement(EXACT), other), claims())
     assert not trusts(role(deny), claims())
+
+
+def test_a_deny_the_check_cannot_read_refuses_the_token():
+    allow = statement(EXACT)
+    workflow = "acme-law/intake/.github/workflows/deploy.yml@refs/heads/main"
+    unknown = statement({"StringNotEquals": {"token.actions.githubusercontent.com:job_workflow_ref": workflow}}, "Deny")
+    assert not trusts(role(allow, unknown), claims())
+    assert not trusts(role(allow, statement({}, "Deny", action="sts:*")), claims())
+    assert not trusts(role(allow, statement({}, "Deny", action="*")), claims())
+    everyone = {"Effect": "Deny", "Principal": "*", "Action": "sts:AssumeRoleWithWebIdentity"}
+    assert not trusts(role(allow, everyone), claims())
+    # A Deny the check can read, and that does not apply, still leaves the Allow standing.
+    assert trusts(role(allow, statement({"StringEquals": {SUB: MAIN}}, "Deny", action="sts:*")), claims())
+    assert trusts(role(allow, statement({}, "Deny", action="sts:AssumeRole")), claims())
+
+
+def test_an_allow_for_everyone_is_not_read_as_github():
+    everyone = {"Effect": "Allow", "Principal": "*", "Action": "sts:AssumeRoleWithWebIdentity", "Condition": EXACT}
+    assert not trusts(role(everyone), claims())
+    assert policy_problems(role(everyone), (PRODUCTION,)) == []
 
 
 def test_a_statement_with_no_condition_trusts_every_github_token():
