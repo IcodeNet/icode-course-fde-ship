@@ -25,6 +25,13 @@ BUILT_DIGEST = re.compile(r"\$\{\{\s*needs\.build\.outputs\.digest\s*\}\}")
 # the start of "docker buildx build".
 BUILDS = ("docker build", "docker image build")
 BUILD_ACTIONS = frozenset({"docker/build-push-action"})
+# An image named by a tag, such as intake:latest, acme-law/intake:latest or acme-law/intake:${{ github.sha }}: a name,
+# ":", and a tag or an expression. A tag can be pushed again to another image, so a deploy never names one on its
+# own. A tag followed by "@" and a digest (acme-law/intake:release@sha256:…, or @${{ … }}) is pinned by the digest,
+# and is not matched.
+IMAGE_TAG = re.compile(r"(?<![\w.:/-])[\w.-]+(?:/[\w.-]+)*:(?:\w[\w.-]*|\$\{\{[^}]*\}\})(?![\w./-]|@)")
+# A step that deploys: a `run` with the word deploy in it (./scripts/deploy.sh), or an action whose name has it.
+DEPLOY = re.compile(r"\bdeploy\b", re.IGNORECASE)
 
 
 class Deploy(BaseModel):
@@ -82,6 +89,23 @@ def needs(job: dict[str, Any]) -> list[str]:
     return [value] if isinstance(value, str) else [str(item) for item in value]
 
 
+def uses_digest(step: dict[str, Any]) -> bool:
+    """True when a step hands the built digest to what it runs: its `run` holds BUILT_DIGEST; or one of its `with`
+    values does (an action's input); or its `env` maps a name to BUILT_DIGEST and its `run` reads that name as $NAME
+    or ${NAME}. A digest set in `env` and never read, or echoed by one step while another deploys, is not used."""
+    run = str(step.get("run", ""))
+    if BUILT_DIGEST.search(run) or any(BUILT_DIGEST.search(str(v)) for v in (step.get("with") or {}).values()):
+        return True
+    names = [str(name) for name, value in (step.get("env") or {}).items() if BUILT_DIGEST.search(str(value))]
+    return any(re.search(rf"\$(?:{re.escape(name)}\b|\{{{re.escape(name)}\}})", run) for name in names)
+
+
+def deploys(step: dict[str, Any]) -> bool:
+    """True when a step deploys (DEPLOY in its `run`, or in the name of the action it `uses`, without its ref)."""
+    action = str(step.get("uses", "")).rpartition("@")[0]
+    return DEPLOY.search(str(step.get("run", ""))) is not None or DEPLOY.search(action) is not None
+
+
 def environment_problems(answer: dict[str, Any]) -> list[str]:
     """What the repository's environments, as GitHub's REST API lists them, leave open. Empty means none.
 
@@ -108,10 +132,17 @@ def promotion_problems(workflow: dict[str, Any]) -> list[str]:
     1. "No job deploys to staging." and "No job deploys to production." for each that no job does.
     2. For each deploy job, in the file's order, each that applies:
        - one of its steps builds an image (a `run` holding one of BUILDS, or a `uses` of an action in
-         BUILD_ACTIONS, whatever the ref): "<job> builds an image; deploy the digest the build job pushed."
-       - none of its steps names the built digest (BUILT_DIGEST, anywhere in a step's `run` or `with` values):
-         "<job> does not deploy needs.build.outputs.digest."
-       - it does not wait for build (upstream): "<job> does not wait for build."
+         BUILD_ACTIONS, whatever the ref, its name compared in lower case): "<job> builds an image; deploy the digest
+         the build job pushed."
+       - it has no step that deploys (deploys), or a step that deploys does not itself use the built digest
+         (uses_digest; a digest echoed by another step does not count): "<job> does not deploy
+         needs.build.outputs.digest."
+       - for each image named by a tag (IMAGE_TAG) in a deploying step's `run`, `with` or `env` values, once each, in
+         order: "<job> deploys <image>, a tag that can be pushed again; deploy the digest."
+       - it does not wait for build (upstream): "<job> does not wait for build."; or else it names BUILT_DIGEST
+         anywhere (a `run`, `with` or `env` value) and build is not in its own needs: "<job> reads
+         needs.build.outputs.digest but does not need build directly, so the value is empty." GitHub's needs
+         context holds only the jobs a job needs directly.
     3. When both exist: for each job that deploys to production and does not wait for every job that deploys to
        staging: "<job> does not wait for <staging job>, so production can run an image staging never ran."
     """

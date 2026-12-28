@@ -152,7 +152,9 @@ def test_a_job_may_write_only_what_one_of_its_steps_needs():
     azure = job({"uses": "azure/login@v3"}, permissions={"id-token": "write", "contents": "read"})
     pushes = job({"uses": f"docker/build-push-action@{SHA}"}, permissions={"packages": "write"})
     sarif = job({"uses": f"github/codeql-action/upload-sarif@{SHA}"}, permissions={"security-events": "write"})
-    jobs = {"deploy": signs_in, "azure": azure, "push": pushes, "sarif": sarif}
+    # GitHub does not count case in an action's name, and many Azure samples write Azure/login.
+    capital = job({"uses": f"Azure/login@{SHA}"}, permissions={"id-token": "write"})
+    jobs = {"deploy": signs_in, "azure": azure, "push": pushes, "sarif": sarif, "capital": capital}
     assert permission_problems({"permissions": {"contents": "read"}, "jobs": jobs}) == []
 
 
@@ -206,9 +208,119 @@ def test_checking_out_the_pull_requests_code_and_running_it_is_refused():
     assert found == [f"{name}: {PRT}" for name in ("test", "fork", "branch", "cli", "fetch", "twice")]
 
 
+def test_the_merge_ref_the_merge_commit_and_a_fetch_by_number_are_the_pull_requests_code():
+    # The forms most often seen in real pwn-request reports: GitHub's merge of the pull request into the base is
+    # still the pull request's code.
+    number = "${{ github.event.pull_request.number }}"
+    jobs = {
+        "merge": job(
+            {"uses": f"actions/checkout@{SHA}", "with": {"ref": f"refs/pull/{number}/merge"}}, {"run": "make"}
+        ),
+        "sha": job(
+            {"uses": f"actions/checkout@{SHA}", "with": {"ref": "${{ github.event.pull_request.merge_commit_sha }}"}},
+            {"run": "make test"},
+        ),
+        "head": job({"uses": f"Actions/Checkout@{SHA}", "with": {"ref": "pull/7/head"}}, {"run": "make"}),
+        "fetch": job(
+            {"run": "git fetch origin pull/${{ github.event.number }}/head && git checkout FETCH_HEAD"},
+            {"run": "make test"},
+        ),
+    }
+    found = pull_request_target_problems({"on": "pull_request_target", "jobs": jobs})
+    assert found == [f"{name}: {PRT}" for name in ("merge", "sha", "head", "fetch")]
+
+
+def test_a_run_step_that_brings_in_the_head_the_branch_or_the_fork_is_the_pull_requests_code():
+    checkout = {"uses": f"actions/checkout@{SHA}"}
+    fork = "${{ github.event.pull_request.head.repo.full_name }}"
+    jobs = {
+        "sha": job(
+            checkout,
+            {"run": "git fetch origin ${{ github.event.pull_request.head.sha }} && git checkout FETCH_HEAD"},
+            {"run": "make test"},
+        ),
+        "branch": job(checkout, {"run": "git checkout ${{ github.head_ref }}"}, {"run": "npm ci"}),
+        "clone": job({"run": f"git clone https://github.com/{fork} pr && cd pr && make"}),
+        "cli": job({"run": "gh pr checkout ${{ github.event.number }} && python main.py"}),
+        "lines": job({"run": "gh pr checkout 7\npython main.py"}),
+    }
+    found = pull_request_target_problems({"on": "pull_request_target", "jobs": jobs})
+    assert found == [f"{name}: {PRT}" for name in ("sha", "branch", "clone", "cli", "lines")]
+
+
+def test_bracket_indexing_and_a_formatted_ref_are_the_pull_requests_code_too():
+    checkout = f"actions/checkout@{SHA}"
+    jobs = {
+        "bracket": job(
+            {"uses": checkout, "with": {"ref": "${{ github.event.pull_request.head['sha'] }}"}}, {"run": "make"}
+        ),
+        "all": job(
+            {"uses": checkout, "with": {"ref": "${{ github['event']['pull_request']['head']['sha'] }}"}},
+            {"run": "make"},
+        ),
+        "branch": job({"run": 'git checkout ${{ github["head_ref"] }}'}, {"run": "make"}),
+        "format": job(
+            {"uses": checkout, "with": {"ref": "${{ format('refs/pull/{0}/merge', github.event.number) }}"}},
+            {"run": "make"},
+        ),
+    }
+    found = pull_request_target_problems({"on": "pull_request_target", "jobs": jobs})
+    assert found == [f"{name}: {PRT}" for name in ("bracket", "all", "branch", "format")]
+
+
+def test_the_pull_requests_code_through_env_or_the_runners_variable_is_its_code_too():
+    head = "${{ github.event.pull_request.head.sha }}"
+    checkout = f"actions/checkout@{SHA}"
+    jobs = {
+        "step-env": job(
+            {"env": {"HEAD": head}, "run": "git fetch origin $HEAD && git checkout $HEAD"}, {"run": "make"}
+        ),
+        "braced": job({"env": {"HEAD": head}, "run": 'git fetch origin "${HEAD}"'}, {"run": "make"}),
+        "variable": job({"run": 'git fetch origin "$GITHUB_HEAD_REF" && git checkout FETCH_HEAD'}, {"run": "make"}),
+        "job-env": {
+            **job({"uses": checkout, "with": {"ref": "${{ env.PR_SHA }}"}}, {"run": "make"}),
+            "env": {"PR_SHA": head},
+        },
+        "workflow-env": job({"run": "git checkout $BRANCH"}, {"run": "make"}),
+        "capitals": job({"uses": checkout, "with": {"ref": "${{ GITHUB.HEAD_REF }}"}}, {"run": "make"}),
+    }
+    workflow = {"on": "pull_request_target", "env": {"BRANCH": "${{ github.head_ref }}"}, "jobs": jobs}
+    assert pull_request_target_problems(workflow) == [f"{name}: {PRT}" for name in jobs]
+
+
+def test_a_name_that_holds_something_else_is_not_the_pull_requests_code():
+    jobs = {
+        "other": job({"env": {"HEAD": "${{ github.sha }}"}, "run": "git checkout $HEAD"}, {"run": "make"}),
+        "unread": job(
+            {"env": {"HEAD": "${{ github.event.pull_request.head.sha }}"}, "run": "echo $HEADS"}, {"run": "make"}
+        ),
+    }
+    assert pull_request_target_problems({"on": "pull_request_target", "jobs": jobs}) == []
+
+
+def test_every_way_to_join_two_commands_counts_as_running_more():
+    jobs = {
+        "semicolon": job({"run": "gh pr checkout 7; make"}),
+        "background": job({"run": "gh pr checkout 7 & make"}),
+        "pipe": job({"run": "gh pr checkout 7 | tee log"}),
+        "or": job({"run": "gh pr checkout 7 || make"}),
+    }
+    found = pull_request_target_problems({"on": "pull_request_target", "jobs": jobs})
+    assert found == [f"{name}: {PRT}" for name in jobs]
+
+
+def test_the_pull_requests_code_brought_in_last_and_alone_is_data_only():
+    jobs = {
+        "checkout": job({"run": "make"}, {"uses": f"actions/checkout@{SHA}", "with": {"ref": HEAD_SHA}}),
+        "fetch": job({"run": "make"}, {"run": "git fetch origin ${{ github.event.pull_request.head.sha }}"}),
+    }
+    assert pull_request_target_problems({"on": "pull_request_target", "jobs": jobs}) == []
+
+
 def test_the_base_code_or_the_pull_requests_code_as_data_only_is_fine():
     jobs = {
         "base": job({"uses": f"actions/checkout@{SHA}"}, {"run": "make"}),
+        "comment": job({"run": "gh pr comment ${{ github.event.number }} --body thanks"}, {"run": "echo done"}),
         "data": job({"run": "echo first"}, {"uses": f"actions/checkout@{SHA}", "with": {"ref": HEAD_SHA}}),
         "sha": job({"uses": f"actions/checkout@{SHA}", "with": {"ref": "${{ github.sha }}"}}, {"run": "make"}),
     }
