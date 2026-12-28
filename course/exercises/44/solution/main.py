@@ -27,6 +27,21 @@ SCOPE = "openid profile"
 STATE_TTL_S = 10 * 60
 # The bytes of randomness in each state, nonce and code verifier: 32 bytes is 43 characters of base64url.
 RANDOM_BYTES = 32
+# The error codes RFC 6749 (section 4.1.2.1) lets an authorisation server send back to the browser. The callback URL
+# can be written by anyone, so only these are ever shown; any other value is shown as "unknown".
+OAUTH_ERRORS = frozenset(
+    {
+        "invalid_request",
+        "unauthorized_client",
+        "access_denied",
+        "unsupported_response_type",
+        "invalid_scope",
+        "server_error",
+        "temporarily_unavailable",
+    }
+)
+# At most 96 random bytes, so the verifier stays within RFC 7636's 43 to 128 characters (96 bytes are 128).
+MAX_RANDOM_BYTES = 96
 # The session cookie: its name (the __Host- prefix makes the browser refuse it unless it is Secure, for the whole
 # site and for this host only) and its life, 8 hours, a working day.
 SESSION_COOKIE = "__Host-intake-session"
@@ -119,11 +134,14 @@ def pkce_pair(random: bytes) -> tuple[str, str]:
     """PKCE's code verifier and code challenge (RFC 7636), from fresh random bytes.
 
     - fewer than RANDOM_BYTES bytes: raise ValueError("A code verifier needs at least 32 random bytes.");
+    - more than MAX_RANDOM_BYTES: raise ValueError("A code verifier takes at most 96 random bytes, 128 characters.");
     - the verifier is b64url(random): 43 characters for 32 bytes, from A-Z, a-z, 0-9, - and _ only;
     - the challenge, method S256, is b64url of the SHA-256 hash of the verifier's ASCII text.
     """
     if len(random) < RANDOM_BYTES:
         raise ValueError("A code verifier needs at least 32 random bytes.")
+    if len(random) > MAX_RANDOM_BYTES:
+        raise ValueError("A code verifier takes at most 96 random bytes, 128 characters.")
     verifier = b64url(random)
     return verifier, b64url(hashlib.sha256(verifier.encode("ascii")).digest())
 
@@ -168,8 +186,9 @@ def finish_sign_in(
     2. `browser` (the id from the browser's cookie) is not the one that started it: "The sign-in did not start in
        this browser; sign in again."
     3. Started STATE_TTL_S seconds ago or more: "The sign-in took too long; sign in again."
-    4. The query has an "error": "The identity provider refused the sign-in: <error>." (the code only, never the
-       error_description, which is the provider's text).
+    4. The query has an "error": "The identity provider refused the sign-in: <error>.", where <error> is the code if
+       it is in OAUTH_ERRORS and "unknown" otherwise (never the error_description, which is free text). The state
+       was used up in step 1, so an error callback cannot be played again either.
     5. Redeem the code: idp.token with grant_type authorization_code, client_id, code, redirect_uri and the
        Pending's code_verifier. IdpError: "The sign-in could not be finished; sign in again."
     6. read_id_token on the reply's id_token; its "nonce" is not the Pending's: "The sign-in could not be checked;
@@ -184,7 +203,8 @@ def finish_sign_in(
     if now - started.at >= STATE_TTL_S:
         raise SignInError("The sign-in took too long; sign in again.")
     if "error" in query:
-        raise SignInError(f"The identity provider refused the sign-in: {query['error']}.")
+        code = query["error"] if query["error"] in OAUTH_ERRORS else "unknown"
+        raise SignInError(f"The identity provider refused the sign-in: {code}.")
     form = {
         "grant_type": "authorization_code",
         "client_id": CLIENT_ID,

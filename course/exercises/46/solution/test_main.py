@@ -74,6 +74,14 @@ def test_expires_in_given_as_text_counts_the_same():
     assert cache.tokens[CMS] == (f"{CMS}#1", 3699.0)
 
 
+def test_an_expires_in_that_is_not_a_finite_positive_number_is_refused():
+    for value in ("inf", float("inf"), "nan", -60, 0, "an hour", None):
+        cache = Endpoint(expires_in=value).cache()
+        with pytest.raises(TokenEndpointError, match="no usable expires_in"):
+            service_token(cache, CMS, 0.0)
+        assert cache.tokens == {}, value
+
+
 def test_each_audience_has_its_own_token():
     endpoint = Endpoint()
     cache = endpoint.cache()

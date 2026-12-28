@@ -108,8 +108,9 @@ def read_claims(authorization: str | None, key: Any) -> dict[str, Any] | None:
 
 
 def make_app(key: Any) -> FastAPI:
-    """The intake service: every route in ROUTES, each behind `decision`. 401 carries step 4.1's WWW-Authenticate;
-    403 carries none, because signing in again does not help."""
+    """The intake service: every route in ROUTES, each behind `decision`. 401 carries step 4.1's WWW-Authenticate:
+    with error="invalid_token" when a bearer token came and failed, with no error code when none came. 403 carries
+    none, because signing in again does not help."""
     app = FastAPI()
 
     def guard(request: Request, authorization: Annotated[str | None, Header()] = None) -> dict[str, Any]:
@@ -117,7 +118,10 @@ def make_app(key: Any) -> FastAPI:
         route = request.scope["route"].path
         status, reason = decision(claims, request.method, route)
         if status == 401:
-            raise HTTPException(401, reason, headers={"WWW-Authenticate": 'Bearer realm="acme-law-intake"'})
+            scheme = (authorization or "").strip().partition(" ")[0]
+            sent = scheme.lower() == "bearer"
+            challenge = 'Bearer realm="acme-law-intake"' + (', error="invalid_token"' if sent else "")
+            raise HTTPException(401, reason, headers={"WWW-Authenticate": challenge})
         if status != 200:
             raise HTTPException(status, reason)
         assert claims is not None
