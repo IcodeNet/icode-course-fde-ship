@@ -6,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from main import DECISION, Extraction, KeyDate, Party, extract, grounding_problems, intake_form, load
+from main import DECISION, Extraction, KeyDate, Party, extract, grounding_problems, holds, intake_form, load
 
 ENQUIRIES = load()["enquiries"]
 TEXT = ENQUIRIES[0]["text"]
@@ -188,3 +188,14 @@ def test_a_date_inside_a_longer_one_does_not_back_it():
     for quote in ("on 2027-02-123", "by 112/02/2027"):
         found = extraction(parties=(), dates=[("reply", date(2027, 2, 12), quote)])
         assert grounding_problems(f"Reply {quote}.", found) != [], quote
+
+
+@pytest.mark.parametrize("label", ["", " ", "\n"])
+def test_a_key_date_with_a_blank_label_does_not_fit_the_form(label):
+    enquiry = first_enquiry(lambda reply: reply["key_dates"][0].update(what=label))
+    assert extract(enquiry) == does_not_fit(enquiry)
+
+
+def test_an_iso_date_joined_to_a_time_does_not_back_the_date():
+    assert not holds("at 2027-02-12T09:00", date(2027, 2, 12))
+    assert holds("at 2027-02-12, 09:00", date(2027, 2, 12))

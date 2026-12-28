@@ -2539,6 +2539,60 @@ PLANTED = [
         '    prefixes = [rule.get("prefix") or ""]',
         '    prefixes = [""]',
     ),
+    (
+        "71",
+        "a key date with a blank label accepted",
+        '        if not what.strip():\n            raise ValueError("a key date has no label")\n',
+        "",
+    ),
+    (
+        "71",
+        "a date joined to a time by T read as the date",
+        '{re.escape(form)}(?!\\w)"',
+        '{re.escape(form)}(?![0-9/])"',
+    ),
+    (
+        "72",
+        "USER 0 with a group read as a numbered user",
+        '    uid = (user or "").split(":")[0]',
+        '    uid = (user or "").split(":")[-1]',
+    ),
+    (
+        "75",
+        "unknown reads the first resource's settings",
+        '        if change.get("address") == address:\n            return dict(',
+        "        if True:\n            return dict(",
+    ),
+    (
+        "75",
+        "a 30-day rule for the whole bucket counts",
+        "    return bool(named) and all(prefix.startswith(DECLINED) for prefix in named)",
+        "    return all(prefix.startswith(DECLINED) for prefix in named)",
+    ),
+    (
+        "75",
+        "a shorter prefix such as decl counts",
+        "all(prefix.startswith(DECLINED) for prefix in named)",
+        "all(DECLINED.startswith(prefix) for prefix in named)",
+    ),
+    (
+        "77",
+        "a field flag at the end read past the command",
+        'value = words[number + 1] if number + 1 < len(words) else ""',
+        "value = words[number + 1]",
+    ),
+    (
+        "77",
+        "an optional input the runbook leaves out reported",
+        "            if required and key not in given\n",
+        "            if key not in given\n",
+    ),
+    (
+        "77",
+        "any flag read as a field flag",
+        "        if word in FIELD_FLAGS:",
+        '        if word.startswith("-"):',
+    ),
 ]
 
 

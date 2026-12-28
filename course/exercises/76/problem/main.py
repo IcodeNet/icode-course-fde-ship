@@ -62,7 +62,7 @@ def budget_problems(plan: dict[str, Any], estimates: dict[str, Any]) -> list[str
     """Why the intake assistant's budgets cannot be handed over, for each budget in the plan's order:
     - no estimate for it in `estimates` (by address): "<address> has no estimate; price it with step 6.1."
     - otherwise, an amount below budget_amount of its estimate: "<address> is <amount> <currency>, below the
-      estimate of <estimate> with 20% to spare (<least>)."
+      estimate of <estimate> <currency> with 20% to spare (<least> <currency>)."
     - no alert that reaches anyone in OWNERS: "<address> has no owner at the firm; send its alerts to Priya Shah or
       Tom Reid."
     - no actual-spend alert: "<address> has no alert on actual spend."

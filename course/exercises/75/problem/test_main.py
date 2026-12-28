@@ -4,7 +4,7 @@ import copy
 
 import pytest
 
-from main import ALLOW, boundary_problems, load, residency_problems
+from main import ALLOW, boundary_problems, load, residency_problems, unknown
 
 DECISIONS = load("decisions.json")["decisions"]
 DEPLOYMENT = "azurerm_cognitive_deployment.extraction"
@@ -27,7 +27,7 @@ def firewall(*hosts, kind="ALLOWLIST"):
 
 
 def lifecycle(days=30, status="Enabled"):
-    rule = {"id": "declined", "status": status, "expiration": [{"days": days}]}
+    rule = {"id": "declined", "status": status, "filter": [{"prefix": "declined/"}], "expiration": [{"days": days}]}
     return resource("aws_s3_bucket_lifecycle_configuration.documents", {"rule": [rule]})
 
 
@@ -191,8 +191,12 @@ def test_a_30_day_rule_for_other_documents_beside_a_disabled_one_for_the_decline
 
 
 @pytest.mark.parametrize("filter_", [[], [{}], [{"prefix": ""}], [{"prefix": "declined"}], [{"prefix": None}]])
-def test_a_30_day_rule_for_the_whole_bucket_or_a_wider_prefix_covers_the_declined_documents(filter_):
-    assert changed(LIFECYCLE, lambda item: first_rule(item).update(filter=filter_)) == []
+def test_a_30_day_rule_for_the_whole_bucket_or_a_wider_prefix_would_delete_accepted_matters_too(filter_):
+    assert changed(LIFECYCLE, lambda item: first_rule(item).update(filter=filter_)) == NOT_DELETED
+
+
+def test_a_30_day_rule_inside_the_declined_folder_counts():
+    assert changed(LIFECYCLE, lambda item: first_rule(item).update(filter=[{"prefix": "declined/2027/"}])) == []
 
 
 def test_a_30_day_rule_filtered_by_tag_does_not_cover_every_declined_document():
@@ -215,3 +219,14 @@ def test_a_rules_own_older_prefix_is_read_too(prefix, found):
         first_rule(item)["prefix"] = prefix
 
     assert changed(LIFECYCLE, older) == found
+
+
+def test_unknown_reads_the_settings_of_the_resource_named():
+    found = {
+        "resource_changes": [
+            {"address": "aws_db_instance.other", "change": {"after_unknown": {"publicly_accessible": True}}},
+            {"address": "aws_db_instance.intake", "change": {"after_unknown": {"endpoint": True}}},
+        ]
+    }
+    assert unknown(found, "aws_db_instance.intake") == {"endpoint": True}
+    assert unknown(found, "aws_db_instance.missing") == {}

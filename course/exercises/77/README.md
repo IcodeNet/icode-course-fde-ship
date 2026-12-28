@@ -13,7 +13,7 @@ Step 7.7 makes sure the bill is covered and watched. This is the last step of th
 **The checklist.** `open_items` lists what stops the firm signing off, in the order a reviewer reads it:
 
 - **the drill.** Step 6.5's result, in `handover.json`: the service back within 120 minutes (the firm's recovery time objective) and at most 15 minutes of data lost (its recovery point objective). Exactly on a line meets it.
-- **ownership.** Every account, subscription, organisation and budget owned by an address at the firm.
+- **ownership.** Every account, subscription, organisation and budget in `handover.json` owned by an address at the firm. The check reads only that list, so the list is reviewed with the firm's IT provider: anything left off it is not checked.
 - **tried.** Every runbook entry run by someone at the firm.
 - **in step.** Every line of `out_of_step`.
 
