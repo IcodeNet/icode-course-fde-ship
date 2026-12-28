@@ -99,6 +99,17 @@ def test_a_password_in_a_url_is_a_secret_whatever_the_setting_is_called():
     ]
 
 
+def test_a_query_or_fragment_is_not_a_password_and_every_url_is_looked_at():
+    environment = {
+        "LOGIN_URL": "https://login.acme-law.example?next=intake:start@home",
+        "DOCS_URL": "https://docs.acme-law.example#user:pass@section",
+        "BOTH_URLS": "postgresql://intake:${DB_PASSWORD}@db.acme-law.example/a"
+        " postgresql://intake:acme-demo-not-a-real-password@db.acme-law.example/b",
+        "BOTH_SAFE": "postgresql://intake:${DB_PASSWORD}@db/a postgresql://intake:${DB_PASSWORD}@db/b",
+    }
+    assert [line.split(" is ")[0] for line in environment_problems("intake", environment)] == ["intake: BOTH_URLS"]
+
+
 def test_a_default_or_text_around_a_reference_is_written():
     environment = {
         "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD:-hunter2}",

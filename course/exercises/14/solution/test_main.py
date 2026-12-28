@@ -5,6 +5,7 @@ import inspect
 import time
 
 import httpx
+import pytest
 
 from main import State, drain, make_app, readiness
 
@@ -278,6 +279,29 @@ def test_the_settle_time_is_five_seconds_unless_given_and_never_longer_than_the_
     run(scenario())
 
 
+def test_the_deadline_counts_from_the_start_and_includes_the_settle_time():
+    async def scenario():
+        state = State()
+        app, gate = with_work(state)
+        async with client_for(app) as client:
+            pending = asyncio.create_task(client.post("/enquiries"))
+            await until(lambda: state.in_flight == 1)
+            started = time.monotonic()
+            # 0.2 s of settle time inside a 0.3 s deadline: the drain ends about 0.3 s after it began, not 0.5 s.
+            assert await drain(state, 0.3, settle_s=0.2) == 1
+            took = time.monotonic() - started
+            assert 0.25 <= took < 0.45, took
+            gate.set()
+            await pending
+
+    run(scenario())
+
+
+def test_a_state_made_with_work_in_flight_is_not_idle():
+    assert State().idle.is_set()
+    assert not State(in_flight=2).idle.is_set()
+
+
 def test_requests_that_arrive_during_the_settle_time_are_served():
     async def scenario():
         state = State()
@@ -403,6 +427,21 @@ def test_the_drain_route_reports_what_it_dropped_at_its_deadline():
     run(scenario())
 
 
+def test_the_drain_route_uses_the_apps_settle_time():
+    async def scenario():
+        state = State()
+        app = make_app({}, state, drain_s=2, settle_s=0.2)
+        async with client_for(app) as client:
+            started = time.monotonic()
+            reply = await client.post("/drain")
+            took = time.monotonic() - started
+        assert reply.json() == {"status": "drained", "in_flight": 0}
+        # With the default settle time of 5 s, capped by the 2 s deadline, it would take 2 s.
+        assert 0.2 <= took < 1, took
+
+    run(scenario())
+
+
 def test_only_this_computer_may_start_a_drain():
     async def scenario():
         state = State()
@@ -473,6 +512,24 @@ def test_with_a_drain_token_only_the_right_token_drains():
         assert state.draining
 
     run(scenario())
+
+
+def test_an_empty_or_partial_token_header_does_not_drain():
+    async def scenario():
+        state = State()
+        app = make_app({}, state, settle_s=0, drain_token="acme-test-drain-token")
+        async with client_for(app) as client:
+            for given in ("", "acme-test-drain", "acme-test-drain-token-and-more"):
+                reply = await client.post("/drain", headers={"X-Drain-Token": given})
+                assert (reply.status_code, reply.json()) == (403, {"status": "forbidden"}), given
+        assert not state.draining
+
+    run(scenario())
+
+
+def test_an_empty_drain_token_is_refused_at_once():
+    with pytest.raises(ValueError):
+        make_app({}, State(), drain_token="")
 
 
 def test_a_drain_token_does_not_open_the_route_to_other_computers():
