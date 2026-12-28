@@ -739,9 +739,71 @@ PLANTED = [
     ),
     (
         "24",
-        "a backslash at the end of a line does not join it to the next",
-        '    text = run.replace("\\\\\\n", "")',
-        '    text = run.replace("\\\\\\n", " ")',
+        "a backslash at the end of a line joins it to the next with a space",
+        '        elif char == "\\\\" and after == "\\n":\n            index += 2\n',
+        '        elif char == "\\\\" and after == "\\n":\n            current.append(" ")\n            index += 2\n',
+    ),
+    (
+        "24",
+        "every backslash and new line is removed before the escapes are read",
+        "    found: list[str] = []\n    current: list[str] = []\n",
+        '    run = run.replace("\\\\\\n", "")\n    found: list[str] = []\n    current: list[str] = []\n',
+    ),
+    (
+        "24",
+        "a backslash and a new line inside single quotes are dropped",
+        '        if quote == "\'":\n            current.append(char)\n            if char == "\'":\n                quote = ""\n'
+        '        elif char == "\\\\" and after == "\\n":\n            index += 2\n            continue\n',
+        '        if char == "\\\\" and after == "\\n":\n            index += 2\n            continue\n'
+        '        elif quote == "\'":\n            current.append(char)\n            if char == "\'":\n                quote = ""\n',
+    ),
+    (
+        "24",
+        "a backslash and a new line inside double quotes are kept",
+        '        elif char == "\\\\" and after == "\\n":\n',
+        '        elif char == "\\\\" and after == "\\n" and not quote:\n',
+    ),
+    (
+        "24",
+        "an option's value is read as the program",
+        "            words = words[2:]\n",
+        "            words = words[1:]\n",
+    ),
+    (
+        "24",
+        "then, do, else and { hide deploy.sh",
+        "        elif words[0] in SHELL_WORDS:",
+        "        elif False:",
+    ),
+    (
+        "24",
+        "( does not cut the command",
+        '        elif char in "()":',
+        '        elif char == ")":',
+    ),
+    (
+        "24",
+        "$( cuts the command around it",
+        '        elif char == "$" and after == "(":\n            current += [char, after]\n            index += 1\n',
+        "",
+    ),
+    (
+        "24",
+        "env -S is read as an option, not as the command",
+        '        if wrapper == "env" and words[0] in SPLIT_STRING:',
+        "        if False:",
+    ),
+    (
+        "24",
+        "the digest read anywhere in a deploy command counts, a wrapper's or a setting's included",
+        "    command = arguments(command)\n",
+        "",
+    ),
+    (
+        "24",
+        "a quote around the program is read as the start of its arguments",
+        "        end += 1\n",
+        "        pass\n",
     ),
     (
         "24",
@@ -758,8 +820,8 @@ PLANTED = [
     (
         "24",
         "a NAME=value setting is read as the program",
-        '        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0].startswith("-"):',
-        '        if words[0].startswith("-"):',
+        '        elif re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0].startswith("-"):',
+        '        elif words[0].startswith("-"):',
     ),
     (
         "24",

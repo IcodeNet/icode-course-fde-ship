@@ -319,6 +319,98 @@ def test_a_wrapper_before_deploy_sh_does_not_hide_it():
     ]
 
 
+def test_a_wrapper_option_that_takes_a_value_is_skipped_with_its_value():
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+
+    def found(run):
+        live = job({"env": {"DIGEST": DIGEST}, "run": run}, environment="production", needs=["build", "stage"])
+        return promotion_problems(pipeline(stage=staging, live=live))
+
+    missing = ["live does not deploy needs.build.outputs.digest."]
+    for run in (
+        'sudo -u deployer ./scripts/deploy.sh production "$DIGEST"',
+        'sudo -udeployer ./scripts/deploy.sh production "$DIGEST"',
+        'sudo --user=deployer -E ./scripts/deploy.sh production "$DIGEST"',
+        'sudo -g ops -D /srv ./scripts/deploy.sh production "$DIGEST"',
+        'env -u HOME -C /srv ./scripts/deploy.sh production "$DIGEST"',
+        'time -o deploy-time.txt -f %e ./scripts/deploy.sh production "$DIGEST"',
+    ):
+        assert found(run) == [], run
+    for run in (
+        'sudo -u deployer ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        'sudo -p "Password: " ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        'env -u HOME ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        'time -o t.txt ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        # env -S splits its value into the command: here it runs deploy.sh with $IMAGE.
+        'env -S ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        'env --split-string "./scripts/deploy.sh production" "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        # Only deploy.sh's own arguments count: here sudo and a setting read the digest, and deploy.sh gets $IMAGE.
+        'sudo -u "$DIGEST" ./scripts/deploy.sh production "$IMAGE"',
+        'COPY="$DIGEST" ./scripts/deploy.sh production "$IMAGE"',
+    ):
+        assert found(run) == missing, run
+    assert found('env -S "./scripts/deploy.sh production" "$DIGEST"') == []
+
+
+def test_a_backslash_at_a_line_end_joins_lines_only_where_the_shell_joins_them():
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+
+    def found(run):
+        live = job({"env": {"DIGEST": DIGEST}, "run": run}, environment="production", needs=["build", "stage"])
+        return promotion_problems(pipeline(stage=staging, live=live))
+
+    missing = ["live does not deploy needs.build.outputs.digest."]
+    for run in (
+        # Inside single quotes a backslash and a new line are both kept as text.
+        "./scripts/deploy.sh 'customer\\\nsite' \"$DIGEST\"",
+        # Inside double quotes they are dropped, as outside quotes.
+        './scripts/deploy.sh production "$DIG\\\nEST"',
+    ):
+        assert found(run) == [], run
+    for run in (
+        # An escaped backslash at the end of a line is a backslash: the new line ends the command.
+        './scripts/deploy.sh production "$DIGEST" \\\\\n./scripts/deploy.sh production "$IMAGE"',
+        # In single quotes the program is ./scripts/dep, a backslash, a new line and loy.sh: not deploy.sh.
+        "'./scripts/dep\\\nloy.sh' production \"$DIGEST\"",
+        # A comment ends at the end of its line, backslash or not.
+        '# the tested image \\\n./scripts/deploy.sh production "$IMAGE"\n./scripts/deploy.sh production "$DIGEST"',
+    ):
+        assert found(run) == missing, run
+
+
+def test_deploy_sh_after_then_or_in_brackets_on_one_line_is_still_the_deploy():
+    staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
+
+    def found(run):
+        live = job({"env": {"DIGEST": DIGEST}, "run": run}, environment="production", needs=["build", "stage"])
+        return promotion_problems(pipeline(stage=staging, live=live))
+
+    missing = ["live does not deploy needs.build.outputs.digest."]
+    for run in (
+        'if [ -n "$DIGEST" ]; then ./scripts/deploy.sh production "$DIGEST"; fi',
+        'for try in 1 2; do ./scripts/deploy.sh production "$DIGEST" && break; done',
+        '{ ./scripts/deploy.sh production "$DIGEST"; }',
+        '( ./scripts/deploy.sh production "$DIGEST" )',
+        # A command substitution stays in the command around it, which is the deploy.
+        'env REGION="$(printf uk)" ./scripts/deploy.sh production "$DIGEST"',
+        'REGION=$(printf uk) ./scripts/deploy.sh production "$DIGEST"',
+        "'./scripts/deploy.sh' production \"$DIGEST\"",
+    ):
+        assert found(run) == [], run
+    for run in (
+        'if [ -n "$DIGEST" ]; then ./scripts/deploy.sh production "$IMAGE"; fi',
+        'if ./scripts/deploy.sh production "$IMAGE"; then ./scripts/deploy.sh production "$DIGEST"; fi',
+        'if false; then :; else ./scripts/deploy.sh production "$IMAGE"; fi; ./scripts/deploy.sh production "$DIGEST"',
+        '( ./scripts/deploy.sh production "$IMAGE" )',
+        '(./scripts/deploy.sh production "$IMAGE"); ./scripts/deploy.sh production "$DIGEST"',
+        'env REGION="$(printf uk)" ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        'REGION=$(printf uk) ./scripts/deploy.sh production "$IMAGE"; ./scripts/deploy.sh production "$DIGEST"',
+        # deploy.sh inside $( … ) is not read, so a job whose only deploy is there does not deploy the digest.
+        'OUT=$(./scripts/deploy.sh production "$DIGEST")',
+    ):
+        assert found(run) == missing, run
+
+
 def test_the_shell_s_quotes_escapes_and_expansions_are_read_as_the_shell_reads_them():
     staging = job({"run": f"./deploy.sh {DIGEST}"}, environment="staging", needs="build")
 
