@@ -80,7 +80,7 @@ explanation: >-
 ## Further reading
 
 - [Microsoft identity platform: access tokens](https://learn.microsoft.com/en-us/entra/identity-platform/access-tokens), [signing key rollover](https://learn.microsoft.com/en-us/entra/identity-platform/signing-key-rollover) and [access token claims](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference)
-- [RFC 6750, bearer tokens](https://www.rfc-editor.org/rfc/rfc6750), [RFC 7517, JSON Web Keys](https://www.rfc-editor.org/rfc/rfc7517) and [RFC 7636, PKCE](https://www.rfc-editor.org/rfc/rfc7636)
+- [RFC 6750, bearer tokens](https://www.rfc-editor.org/info/rfc6750/), [RFC 7517, JSON Web Keys](https://www.rfc-editor.org/info/rfc7517/) and [RFC 7636, PKCE](https://www.rfc-editor.org/info/rfc7636/)
 - [The authorisation code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow), [the client credentials flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow) and [the on-behalf-of flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-on-behalf-of-flow)
 - [MDN: Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)
 - [Immutable storage for Azure Blob Storage](https://learn.microsoft.com/en-us/azure/storage/blobs/immutable-storage-overview) and [ICO: data minimisation](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/data-protection-principles/a-guide-to-the-data-protection-principles/data-minimisation/)
