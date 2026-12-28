@@ -7,6 +7,7 @@ cloud and no network. Run it with `python main.py`.
 
 import json
 import re
+import shlex
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -25,15 +26,20 @@ BUILT_DIGEST = re.compile(r"\$\{\{\s*needs\.build\.outputs\.digest\s*\}\}")
 # the start of "docker buildx build".
 BUILDS = ("docker build", "docker image build")
 BUILD_ACTIONS = frozenset({"docker/build-push-action"})
-# An image named by a tag, such as intake:latest, acme-law/intake:latest or acme-law/intake:${{ github.sha }}: a name,
-# ":", and a tag or an expression. A tag can be pushed again to another image, so a deploy never names one on its
-# own. A tag followed by "@" and a digest (acme-law/intake:release@sha256:…, or @${{ … }}) is pinned by the digest,
-# and is not matched, and nor is the digest itself (the sha256:… after an "@").
-IMAGE_TAG = re.compile(r"(?<![\w.:/@-])[\w.-]+(?:/[\w.-]+)*:(?:\w[\w.-]*|\$\{\{[^}]*\}\})(?![\w./-]|@)")
-# What separates two shell commands in one `run`: &&, &, ||, |, ; or a new line.
-COMMANDS = re.compile(r"&&?|\|\|?|;|\n")
-# A step that deploys: a `run` with the word deploy in it (./scripts/deploy.sh), or an action whose name has it.
-DEPLOY = re.compile(r"\bdeploy\b", re.IGNORECASE)
+# An image named by a tag, such as intake:latest, acme-law/intake:latest, localhost:5000/team/intake:latest or
+# acme-law/intake:${{ github.sha }}: a name (after a registry's host and port, if it has one), ":", and a tag or an
+# expression. A tag can be pushed again to another image, so a deploy never names one on its own. A tag followed by
+# "@" and a digest (acme-law/intake:release@sha256:…, or @${{ … }}) is pinned by the digest, and is not matched; nor
+# is a digest itself (sha256:…), which is refused, if at all, for not being the built one.
+IMAGE_TAG = re.compile(
+    r"(?<![\w.:/-])(?!sha256:)(?:[\w.-]+:\d+/)?[\w.-]+(?:/[\w.-]+)*:(?:\w[\w.-]*|\$\{\{[^}]*\}\})(?![\w./-]|@)"
+)
+# The firm's deploy program: a command deploys when its first word (after any NAME=value settings) is a path to it.
+DEPLOY_PROGRAM = "deploy.sh"
+# An action that deploys: one whose name has the word deploy in it.
+DEPLOY_ACTION = re.compile(r"\bdeploy\b", re.IGNORECASE)
+# Commands that only print: a digest they read is not deployed.
+PRINTS = frozenset({"echo", "printf", "cat", "true", ":"})
 
 
 class Deploy(BaseModel):
@@ -91,25 +97,101 @@ def needs(job: dict[str, Any]) -> list[str]:
     return [value] if isinstance(value, str) else [str(item) for item in value]
 
 
-def uses_digest(step: dict[str, Any]) -> bool:
-    """True when a step hands the built digest to what deploys: one of its `with` values holds BUILT_DIGEST (an
-    action's input); or a command of its `run` that deploys (the run split at COMMANDS, each part with DEPLOY in it;
-    the whole run when no part has) holds BUILT_DIGEST, or reads as $NAME or ${NAME} a name its `env` maps to
-    BUILT_DIGEST. A digest set in `env` and never read, echoed on another line or by another step, is not used."""
-    if any(BUILT_DIGEST.search(str(value)) for value in (step.get("with") or {}).values()):
+def commands(run: str) -> list[str]:
+    """The shell commands of a `run`, as written: a backslash at the end of a line joins it to the next; then the text
+    is cut at &&, &, ||, |, ; and new lines that are outside quotes, and a # that starts a word outside quotes starts
+    a comment, which is dropped. Empty commands are left out."""
+    text = run.replace("\\\n", " ")
+    found: list[str] = []
+    current: list[str] = []
+    quote = ""
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if quote:
+            current.append(char)
+            if char == quote:
+                quote = ""
+            elif char == "\\" and quote == '"' and index + 1 < len(text):
+                current.append(text[index + 1])
+                index += 1
+        elif char in "'\"":
+            quote = char
+            current.append(char)
+        elif char == "#" and (not current or current[-1].isspace()):
+            while index < len(text) and text[index] != "\n":
+                index += 1
+            continue
+        elif char in "&|;\n":
+            found.append("".join(current))
+            current = []
+            if index + 1 < len(text) and text[index + 1] == char and char in "&|":
+                index += 1
+        else:
+            current.append(char)
+        index += 1
+    found.append("".join(current))
+    return [command.strip() for command in found if command.strip()]
+
+
+def program(command: str) -> str:
+    """The program a command runs: its first word after any NAME=value settings, as the shell reads words (quotes
+    taken off), or "" when there is none."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    while words and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]):
+        words = words[1:]
+    return words[0] if words else ""
+
+
+def deploys_with(command: str) -> bool:
+    """True when a command runs the firm's deploy program: its program is DEPLOY_PROGRAM or a path ending in it."""
+    name = program(command)
+    return name == DEPLOY_PROGRAM or name.endswith("/" + DEPLOY_PROGRAM)
+
+
+def reads_digest(command: str, step: dict[str, Any]) -> bool:
+    """True when a command hands the shell the built digest: it holds BUILT_DIGEST (GitHub puts the value in before
+    the shell runs), or it reads, outside single quotes, a name the step's `env` maps to BUILT_DIGEST: $NAME, ${NAME},
+    or ${NAME:?message} and the shell's other ${NAME…} forms. In single quotes, '$DIGEST' is the text $DIGEST."""
+    if BUILT_DIGEST.search(command):
         return True
-    run = str(step.get("run", ""))
-    parts = COMMANDS.split(run)
-    commands = [part for part in parts if DEPLOY.search(part)] or [run]
+    unquoted = re.sub(r"'[^']*'", "''", command)
     names = [str(name) for name, value in (step.get("env") or {}).items() if BUILT_DIGEST.search(str(value))]
-    reads = [rf"\$(?:{re.escape(name)}\b|\{{{re.escape(name)}\}})" for name in names]
-    return any(BUILT_DIGEST.search(command) or any(re.search(read, command) for read in reads) for command in commands)
+    return any(
+        re.search(rf"\$(?:{re.escape(name)}\b|\{{{re.escape(name)}(?:[:?+=-][^}}]*)?\}})", unquoted) for name in names
+    )
 
 
 def deploys(step: dict[str, Any]) -> bool:
-    """True when a step deploys (DEPLOY in its `run`, or in the name of the action it `uses`, without its ref)."""
+    """True when a step deploys: it uses an action with DEPLOY_ACTION in its name (without its ref), or a command of
+    its `run` runs the deploy program (deploys_with)."""
     action = str(step.get("uses", "")).rpartition("@")[0]
-    return DEPLOY.search(str(step.get("run", ""))) is not None or DEPLOY.search(action) is not None
+    if DEPLOY_ACTION.search(action):
+        return True
+    return any(deploys_with(command) for command in commands(str(step.get("run", ""))))
+
+
+def uses_digest(step: dict[str, Any]) -> bool:
+    """True when a step that deploys hands it the built digest: one of its `with` values holds BUILT_DIGEST (a deploy
+    action's input); or every command of its `run` that runs the deploy program reads the digest (reads_digest). A
+    digest echoed by another command, in a comment, or by another step does not count."""
+    if any(BUILT_DIGEST.search(str(value)) for value in (step.get("with") or {}).values()):
+        return True
+    deploying = [command for command in commands(str(step.get("run", ""))) if deploys_with(command)]
+    return bool(deploying) and all(reads_digest(command, step) for command in deploying)
+
+
+def hands_on_digest(step: dict[str, Any]) -> bool:
+    """For a job with no step that deploys (deploys): True when a command of this step that does more than print (its
+    program is not in PRINTS) reads the digest, such as `cd deploy && ./run.sh "$DIGEST"`. An echo is not a deploy."""
+    if any(BUILT_DIGEST.search(str(value)) for value in (step.get("with") or {}).values()):
+        return True
+    return any(
+        program(command) not in PRINTS and reads_digest(command, step) for command in commands(str(step.get("run", "")))
+    )
 
 
 def environment_problems(answer: dict[str, Any]) -> list[str]:
@@ -153,9 +235,9 @@ def promotion_problems(workflow: dict[str, Any]) -> list[str]:
        - one of its steps builds an image (a `run` holding one of BUILDS, or a `uses` of an action in
          BUILD_ACTIONS, whatever the ref, its name compared in lower case): "<job> builds an image; deploy the digest
          the build job pushed."
-       - it has no step that deploys (deploys), or a step that deploys does not itself use the built digest
-         (uses_digest; a digest echoed by another step does not count): "<job> does not deploy
-         needs.build.outputs.digest."
+       - the built digest does not reach what deploys: when the job has steps that deploy (deploys), one of them
+         does not use it (uses_digest); when it has none, no step hands it to a command that does more than print
+         (hands_on_digest): "<job> does not deploy needs.build.outputs.digest."
        - for each image named by a tag (IMAGE_TAG) in a deploying step's `run`, `with` or `env` values, once each, in
          order: "<job> deploys <image>, a tag that can be pushed again; deploy the digest."
        - it does not wait for build (upstream): "<job> does not wait for build."; or else it names BUILT_DIGEST
@@ -179,7 +261,11 @@ def promotion_problems(workflow: dict[str, Any]) -> list[str]:
         if any(command in run for run in runs for command in BUILDS) or uses & BUILD_ACTIONS:
             problems.append(f"{name} builds an image; deploy the digest the build job pushed.")
         deploying = [step for step in steps if deploys(step)]
-        if not deploying or not all(uses_digest(step) for step in deploying):
+        if deploying:
+            delivered = all(uses_digest(step) for step in deploying)
+        else:
+            delivered = any(hands_on_digest(step) for step in steps)
+        if not delivered:
             problems.append(f"{name} does not deploy needs.build.outputs.digest.")
         texts = [str(step.get("run", "")) for step in deploying] + [
             str(value) for step in deploying for key in ("with", "env") for value in (step.get(key) or {}).values()

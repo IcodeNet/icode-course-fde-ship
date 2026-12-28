@@ -674,8 +674,8 @@ PLANTED = [
     (
         "24",
         "a deploy job that names a tag instead of the digest passes",
-        "if not deploying or not all(uses_digest(step) for step in deploying):",
-        "if False:",
+        "        if not delivered:",
+        "        if False:",
     ),
     (
         "24",
@@ -692,8 +692,8 @@ PLANTED = [
     (
         "24",
         "a digest set in env and never read counts as deployed",
-        "    return any(BUILT_DIGEST.search(command) or any(re.search(read, command) for read in reads) for command in commands)",
-        "    return bool(names) or any(BUILT_DIGEST.search(command) for command in commands)",
+        "    return bool(deploying) and all(reads_digest(command, step) for command in deploying)",
+        '    return bool(deploying) and bool(step.get("env"))',
     ),
     (
         "24",
@@ -710,8 +710,8 @@ PLANTED = [
     (
         "24",
         "a digest echoed by another step counts as deployed",
-        "if not deploying or not all(uses_digest(step) for step in deploying):",
-        "if not any(uses_digest(step) for step in steps):",
+        "            delivered = all(uses_digest(step) for step in deploying)",
+        '            delivered = any(BUILT_DIGEST.search(str(step.get("run", ""))) for step in steps)',
     ),
     (
         "24",
@@ -727,15 +727,63 @@ PLANTED = [
     ),
     (
         "24",
-        "the digest after an @ is read as a tag",
-        "(?<![\\w.:/@-])",
-        "(?<![\\w.:/-])",
+        "only one of two commands that deploy needs the digest",
+        "all(reads_digest(command, step) for command in deploying)",
+        "any(reads_digest(command, step) for command in deploying)",
     ),
     (
         "24",
-        "a digest read on another line of the deploying step counts",
-        "    commands = [part for part in parts if DEPLOY.search(part)] or [run]\n",
-        "    commands = [run]\n",
+        "quotes are not read when cutting a run into commands",
+        '        elif char in "\'\\"":',
+        "        elif False:",
+    ),
+    (
+        "24",
+        "a backslash at the end of a line does not join it to the next",
+        '    text = run.replace("\\\\\\n", " ")',
+        "    text = run",
+    ),
+    (
+        "24",
+        "a comment is read as part of the command",
+        '        elif char == "#" and',
+        "        elif False and",
+    ),
+    (
+        "24",
+        "any command with deploy in it counts as the deploy",
+        '    return name == DEPLOY_PROGRAM or name.endswith("/" + DEPLOY_PROGRAM)',
+        '    return "deploy" in command',
+    ),
+    (
+        "24",
+        "a NAME=value setting is read as the program",
+        "    while words and re.fullmatch(",
+        "    while False and re.fullmatch(",
+    ),
+    (
+        "24",
+        "a digest in single quotes counts",
+        "    unquoted = re.sub(r\"'[^']*'\", \"''\", command)",
+        "    unquoted = command",
+    ),
+    (
+        "24",
+        "${DIGEST:?message} is not read as the digest",
+        "(?:[:?+=-][^}}]*)?",
+        "",
+    ),
+    (
+        "24",
+        "a registry with a port hides a tag",
+        "(?:[\\w.-]+:\\d+/)?",
+        "",
+    ),
+    (
+        "24",
+        "a bare digest is read as a tag",
+        "(?!sha256:)",
+        "",
     ),
     (
         "24",
@@ -867,8 +915,8 @@ PLANTED = [
     (
         "28",
         "a gate run in the background counts as the gate",
-        "[^&|;!<>\\n]",
-        "[^|;!<>\\n]",
+        "[^\\n&|;!]",
+        "[^\\n|;!]",
     ),
     (
         "28",
@@ -891,14 +939,14 @@ PLANTED = [
     (
         "28",
         "a redirect to a file named gate_exit.py counts as running the gate",
-        "(?:[\\w.-]*/)*gate_exit",
+        "(?:[^\\s<>&|;!]*/)?gate_exit",
         "(?:\\S*/)?gate_exit",
     ),
     (
         "28",
-        "a gate whose input is redirected counts as running the gate",
-        "[^&|;!<>\\n]",
-        "[^&|;!\\n]",
+        "a second line after the gate counts as the gate",
+        "(?:[ \\t]+[^\\n&|;!]*)?",
+        "(?:\\s+[^&|;!]*)?",
     ),
     (
         "28",
