@@ -33,7 +33,8 @@ LOOPBACK = frozenset({"127.0.0.1", "::1"})
 class State:
     """What the service knows about itself: whether it is stopping, and how many requests it is still serving.
 
-    `idle` is set whenever no request is in flight, so a stop can wait for it instead of checking in a loop.
+    `idle` is set whenever no request is in flight, so a stop can wait for it instead of checking in a loop. A State
+    made with requests already in flight, such as State(in_flight=2), starts with `idle` clear.
     """
 
     draining: bool = False
@@ -41,7 +42,8 @@ class State:
     idle: asyncio.Event = field(default_factory=asyncio.Event)
 
     def __post_init__(self) -> None:
-        self.idle.set()
+        if self.in_flight == 0:
+            self.idle.set()
 
 
 async def readiness(checks: Mapping[str, Check], timeout_s: float) -> dict[str, str]:
@@ -88,12 +90,16 @@ def make_app(
     - GET /readyz: while draining, 503 {"status": "draining"} without running the checks. Otherwise the readiness of
       `checks` with `timeout_s`; if a drain began while they ran, 503 {"status": "draining"} after all. Else
       200 {"status": "ready", "checks": {...}} when every check is "ok", or 503 {"status": "not ready", "checks": ...}.
-    - POST /drain: only from a LOOPBACK address and, when `drain_token` is given, only with that token in the
-      X-Drain-Token header, compared in constant time (anyone else gets 403 {"status": "forbidden"}):
+    - POST /drain: only from a LOOPBACK address and, when `drain_token` is given, only with exactly that token in
+      the X-Drain-Token header, compared in constant time, so the time taken says nothing about how much of the
+      token was right (anyone else gets 403 {"status": "forbidden"}):
       drain(state, drain_s, settle_s), then 200 {"status": "drained", "in_flight": <what drain returned>}. It answers
       once the drain is over, so a preStop hook that calls it waits for the drain.
     - Every other request, draining or not, is served and counted in `state.in_flight` while it runs: `state.idle`
       is cleared while any request is in flight and set when the last one ends, whether it succeeds or raises.
+
+    An empty `drain_token` ("", as an unset environment variable is often read) raises ValueError at once: it would
+    let an empty X-Drain-Token header drain the service. Pass None for no token.
     """
     raise NotImplementedError("Not implemented: make_app")
 
