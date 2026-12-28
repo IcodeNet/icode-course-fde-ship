@@ -51,15 +51,23 @@ def upstream(jobs: dict[str, Any], job: str) -> set[str]:
     raise NotImplementedError("Not implemented: upstream")
 
 
+def can_ask_for_token(permissions: Any) -> bool:
+    """True when a workflow's or a job's `permissions` give `id-token: write`: as a key, or as GitHub's shorthand
+    `write-all`, which gives every permission write access. Missing, `read-all` or `{}` give no token."""
+    if permissions == "write-all":
+        return True
+    return isinstance(permissions, dict) and permissions.get("id-token") == "write"
+
+
 def pipeline_problems(workflow: dict[str, Any]) -> list[str]:
     """What is wrong with the pipeline. In this order:
-    - `id-token: write` in the workflow's top-level permissions: "Every job can ask for a cloud token; give id-token:
-      write only to the deploy jobs."
+    - `id-token: write` in the workflow's top-level permissions (`can_ask_for_token`): "Every job can ask for a cloud
+      token; give id-token: write only to the deploy jobs."
     - then, for each job in order:
       - a deploy job (one with an `environment`) that does not wait for one of BEFORE_DEPLOY (upstream), for each in
         that order: "<job> can run before <test or scan>."
-      - a job that is not a deploy job with `id-token: write` in its permissions: "<job> can ask for a cloud token
-        but does not deploy."
+      - a job that is not a deploy job whose permissions give `id-token: write` (`can_ask_for_token`): "<job> can ask
+        for a cloud token but does not deploy."
       - each step's `uses` that is not pinned by a full commit SHA (COMMIT; a local action, "./...", is fine):
         "<job> uses <action> without pinning it by commit."
     """

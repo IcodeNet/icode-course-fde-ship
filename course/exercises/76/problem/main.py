@@ -65,6 +65,7 @@ def budget_problems(plan: dict[str, Any], estimates: dict[str, Any]) -> list[str
       estimate of <estimate> with 20% to spare (<least>)."
     - no alert that reaches anyone in OWNERS: "<address> has no owner at the firm; send its alerts to Priya Shah or
       Tom Reid."
+    - no actual-spend alert: "<address> has no alert on actual spend."
     - no forecast alert: "<address> has no alert on forecast spend."
     The amount is written as the plan holds it, and the least as a whole number."""
     raise NotImplementedError("Not implemented: budget_problems")

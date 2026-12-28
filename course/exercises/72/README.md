@@ -13,7 +13,7 @@ Step 7.2 builds the service. It now has to reach the firm's cloud the way [Modul
 **The pipeline.** A job runs as soon as the jobs it `needs` have finished, so the order of a pipeline is its `needs`, not the order the jobs are written in. `upstream` follows them through other jobs, as [step 2.1](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/course/exercises/20/README.md) does. `pipeline_problems` then asks:
 
 - each **deploy job**, a job with an `environment` (step 2.3), waits for both `test` and `scan`, directly or through staging. A deploy that waits for `build` alone can run before the scan, which is the pilot's mistake.
-- only a deploy job has `id-token: write`, the permission that lets a job ask GitHub for the token it signs in to the cloud with ([step 2.2](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/course/exercises/22/README.md)). Given at the top of the workflow, it reaches every job, including ones that run code from a pull request.
+- only a deploy job has `id-token: write`, the permission that lets a job ask GitHub for the token it signs in to the cloud with ([step 2.2](https://github.com/IcodeNet/icode-course-fde-ship/blob/main/course/exercises/22/README.md)). Given at the top of the workflow, it reaches every job, including ones that run code from a pull request. GitHub's shorthand `permissions: write-all` gives every permission write access, `id-token` included, so `can_ask_for_token`, given, counts it as `id-token: write`, at the top or on a job.
 - every action is pinned by its full 40-character commit SHA, or is local (`./`): a tag can be moved by whoever controls the action's repository.
 
 The check reads the shape of the workflow, not its commands: that the deploy passes the build's digest, and that the scan's gate can fail the job, are steps 2.3 and 1.4's checks.
@@ -56,7 +56,7 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` gives you `DIGEST`, `COMMIT`, `BEFORE_DEPLOY`, `read`, `read_workflow` and `demo()`, and `Dockerfile`, `Dockerfile-pilot`, `ci.yml` and `ci-pilot.yml`. Write three functions, and read `test_main.py` first:
+`main.py` gives you `DIGEST`, `COMMIT`, `BEFORE_DEPLOY`, `read`, `read_workflow`, `can_ask_for_token` and `demo()`, and `Dockerfile`, `Dockerfile-pilot`, `ci.yml` and `ci-pilot.yml`. Write three functions, and read `test_main.py` first:
 
 - `image_problems(dockerfile)`: every stage pinned by digest, and a numbered user that is not root.
 - `upstream(jobs, job)`: every job one job waits for.

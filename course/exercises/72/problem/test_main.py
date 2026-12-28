@@ -3,7 +3,7 @@ network."""
 
 import pytest
 
-from main import image_problems, pipeline_problems, read, read_workflow, upstream
+from main import can_ask_for_token, image_problems, pipeline_problems, read, read_workflow, upstream
 
 PIN = "sha256:" + "4f" * 32
 SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"
@@ -105,3 +105,23 @@ def test_every_action_is_pinned_by_a_full_commit():
         "test uses actions/checkout@v7.0.1 without pinning it by commit.",
         f"test uses actions/checkout@{SHA[:12]} without pinning it by commit.",
     ]
+
+
+# GitHub's write-all shorthand gives every permission, id-token included.
+
+
+def test_write_all_at_the_top_gives_every_job_a_cloud_token():
+    assert pipeline_problems({"permissions": "write-all", "jobs": {}}) == [
+        "Every job can ask for a cloud token; give id-token: write only to the deploy jobs."
+    ]
+
+
+def test_write_all_on_a_job_that_does_not_deploy_gives_it_a_cloud_token():
+    workflow = {"jobs": {"build": {"permissions": "write-all", "steps": []}}}
+    assert pipeline_problems(workflow) == ["build can ask for a cloud token but does not deploy."]
+
+
+@pytest.mark.parametrize("permissions", ["read-all", {}, None, {"contents": "write"}, {"id-token": "read"}])
+def test_other_permissions_give_no_cloud_token(permissions):
+    assert not can_ask_for_token(permissions)
+    assert pipeline_problems({"permissions": permissions, "jobs": {}}) == []

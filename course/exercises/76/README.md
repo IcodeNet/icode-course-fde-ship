@@ -12,7 +12,7 @@ Step 7.6 decides where the intake assistant runs. [Step 6.1](https://github.com/
 
 **Room to spare.** An estimate leaves things out (step 6.1 names data sent out, requests to the document store and log storage). So a budget is at least the estimate plus `HEADROOM`, 20%, rounded **up** to a whole unit: rounding down would leave the budget below the line it was meant to clear. `budget_amount` multiplies before it divides, as step 6.1 does, so an amount that comes out exact stays exact: 2.5 with 20% is 3, not a hair over 3 that rounds up to 4. For the model, 47.03 pounds with 20% is 56.436, so the least budget is 57, and the firm's 60 covers it.
 
-**An owner and an early warning.** Each budget needs an alert that reaches someone in `OWNERS`, Priya Shah or Tom Reid, and an alert on forecast spend, the early warning that step 6.3 tests. `budgets`, given, reads both clouds' budgets into one shape, as step 6.2 does. A budget with no estimate is named too, so a budget nobody priced is not handed over on trust.
+**An owner and an early warning.** Each budget needs an alert that reaches someone in `OWNERS`, Priya Shah or Tom Reid, an alert on actual spend, the record of what has been spent, and an alert on forecast spend, the early warning that step 6.3 tests. `budgets`, given, reads both clouds' budgets into one shape, as step 6.2 does. A budget with no estimate is named too, so a budget nobody priced is not handed over on trust.
 
 ## Check questions
 

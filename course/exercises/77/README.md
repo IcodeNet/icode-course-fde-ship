@@ -8,7 +8,7 @@ Step 7.7 makes sure the bill is covered and watched. This is the last step of th
 
 ## Theory
 
-**In step with the pipeline.** `pipeline`, given, reads each workflow's `workflow_dispatch` inputs with step 6.4's loader. `out_of_step` takes each runbook entry that starts the pipeline (`gh workflow run <file>`) and names any input the command gives that the workflow no longer has, and any required input it does not give. `runbook-old.json` is the runbook before the pipeline's last change: its deploy still passes `image`, which `deploy.yml` now calls `digest`, and its rollback leaves out `from`. The check runs on every change to the pipeline, so a renamed input fails the pull request that renames it, while the person who renamed it can still fix the runbook.
+**In step with the pipeline.** `pipeline`, given, reads each workflow's `workflow_dispatch` inputs with step 6.4's loader. `out_of_step` takes each runbook entry that starts the pipeline (`gh workflow run <file>`) and names any input the command gives that the workflow no longer has, and any required input it does not give. `fields`, given, reads an input in each way `gh workflow run` accepts one: `-f digest=x`, and joined to its flag by `=`, as `--field=digest=x` or `-f=digest=x`. `runbook-old.json` is the runbook before the pipeline's last change: its deploy still passes `image`, which `deploy.yml` now calls `digest`, and its rollback leaves out `from`. The check runs on every change to the pipeline, so a renamed input fails the pull request that renames it, while the person who renamed it can still fix the runbook.
 
 **The checklist.** `open_items` lists what stops the firm signing off, in the order a reviewer reads it:
 
@@ -58,7 +58,7 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` gives you `WORKFLOWS`, `FIELD_FLAGS`, `RTO_MINUTES`, `RPO_MINUTES`, `FIRM`, `WorkflowLoader`, `load`, `pipeline`, `is_firms` and `demo()`, and the three workflows, `runbook.json`, `runbook-old.json`, `handover.json` and `handover-pilot.json`. Write two functions, and read `test_main.py` first:
+`main.py` gives you `WORKFLOWS`, `FIELD_FLAGS`, `RTO_MINUTES`, `RPO_MINUTES`, `FIRM`, `WorkflowLoader`, `load`, `pipeline`, `is_firms`, `fields` and `demo()`, and the three workflows, `runbook.json`, `runbook-old.json`, `handover.json` and `handover-pilot.json`. Write two functions, and read `test_main.py` first:
 
 - `out_of_step(runbook, workflows)`: each pipeline command against the workflows' inputs now.
 - `open_items(handover, runbook, workflows)`: the checklist's open items.

@@ -5,7 +5,7 @@ import copy
 
 import pytest
 
-from main import load, open_items, out_of_step, pipeline
+from main import fields, load, open_items, out_of_step, pipeline
 
 WORKFLOWS = pipeline()
 RUNBOOK = load("runbook.json")
@@ -94,3 +94,38 @@ def test_an_owner_whose_address_only_ends_like_the_firms_is_not_the_firm():
     assert open_items(handover, RUNBOOK, WORKFLOWS) == [
         "Budget aws_budgets_budget.intake is owned by tom@notacme-law.example."
     ]
+
+
+# A field joined to its flag by "=", as gh reads it too.
+
+
+def run(command):
+    return out_of_step({"entries": [{"task": "deploy", "command": command}]}, WORKFLOWS)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh workflow run deploy.yml --field=environment=staging --raw-field=digest=x",
+        "gh workflow run deploy.yml -f=environment=staging -F=digest=x",
+        "gh workflow run deploy.yml --field=environment=staging -f digest=x",
+    ],
+)
+def test_a_field_joined_to_its_flag_gives_its_input(command):
+    assert run(command) == []
+
+
+def test_a_joined_field_the_workflow_does_not_have_is_named():
+    assert run("gh workflow run deploy.yml -f environment=staging -f digest=x --field=image=y") == [
+        "deploy: deploy.yml has no input image."
+    ]
+
+
+def test_a_joined_flag_with_no_key_gives_no_input():
+    assert run("gh workflow run deploy.yml -f environment=staging --field=digest") == [
+        "deploy: deploy.yml needs digest, and the runbook does not give it."
+    ]
+
+
+def test_a_flag_that_only_starts_like_a_field_flag_gives_no_input():
+    assert fields(["--fields=digest=x", "-fx=1"]) == []

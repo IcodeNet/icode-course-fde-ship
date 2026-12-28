@@ -1,5 +1,7 @@
 """Tests for step 7.6. Recorded plans and plans written here, read as data: no Terraform, no cloud and no network."""
 
+import copy
+
 import pytest
 
 from main import ALLOW, boundary_problems, load, residency_problems
@@ -128,3 +130,88 @@ def test_documents_are_deleted_after_30_days_by_an_enabled_rule(days, status):
 def test_a_deleted_resource_is_not_checked():
     gone = resource("aws_db_instance.old", None, actions=("delete",))
     assert boundary_problems(plan(gone)) == [] and residency_problems(plan(gone), {}) == []
+
+
+# The database must say it is private, and the 30-day rule must cover the declined documents.
+
+PLAN = load("plan.json")
+
+
+def changed(kind, change):
+    plan = copy.deepcopy(PLAN)
+    for item in plan["resource_changes"]:
+        if item["type"] == kind:
+            change(item)
+    return boundary_problems(plan)
+
+
+def test_a_database_whose_public_access_is_known_only_after_apply_is_reported():
+    def unknown(item):
+        del item["change"]["after"]["publicly_accessible"]
+        item["change"]["after_unknown"] = {"publicly_accessible": True}
+
+    assert changed("aws_db_instance", unknown) == [
+        "aws_db_instance.intake may have a public address: publicly_accessible is known only after apply; set it to "
+        "false."
+    ]
+
+
+@pytest.mark.parametrize("value", ["missing", None, "false"])
+def test_a_database_that_does_not_say_false_is_reported(value):
+    def unsaid(item):
+        if value == "missing":
+            del item["change"]["after"]["publicly_accessible"]
+        else:
+            item["change"]["after"]["publicly_accessible"] = value
+
+    assert changed("aws_db_instance", unsaid) == [
+        "aws_db_instance.intake does not say it is private; set publicly_accessible to false."
+    ]
+
+
+def first_rule(item):
+    return item["change"]["after"]["rule"][0]
+
+
+LIFECYCLE = "aws_s3_bucket_lifecycle_configuration"
+NOT_DELETED = ["aws_s3_bucket_lifecycle_configuration.documents does not delete documents after 30 days."]
+
+
+def test_a_30_day_rule_for_other_documents_does_not_delete_the_declined_ones():
+    assert changed(LIFECYCLE, lambda item: first_rule(item).update(filter=[{"prefix": "unrelated/"}])) == NOT_DELETED
+
+
+def test_a_30_day_rule_for_other_documents_beside_a_disabled_one_for_the_declined_does_not_count():
+    def swap(item):
+        other = {**copy.deepcopy(first_rule(item)), "id": "other", "filter": [{"prefix": "unrelated/"}]}
+        first_rule(item)["status"] = "Disabled"
+        item["change"]["after"]["rule"].append(other)
+
+    assert changed(LIFECYCLE, swap) == NOT_DELETED
+
+
+@pytest.mark.parametrize("filter_", [[], [{}], [{"prefix": ""}], [{"prefix": "declined"}], [{"prefix": None}]])
+def test_a_30_day_rule_for_the_whole_bucket_or_a_wider_prefix_covers_the_declined_documents(filter_):
+    assert changed(LIFECYCLE, lambda item: first_rule(item).update(filter=filter_)) == []
+
+
+def test_a_30_day_rule_filtered_by_tag_does_not_cover_every_declined_document():
+    tagged = [{"prefix": "declined/", "tag": [{"key": "kind", "value": "letter"}]}]
+    assert changed(LIFECYCLE, lambda item: first_rule(item).update(filter=tagged)) == NOT_DELETED
+
+
+def test_a_prefix_filter_in_the_shape_terraform_writes_covers_the_declined_documents():
+    # terraform show -json writes every setting of a filter block, the empty ones too.
+    written = [
+        {"prefix": "declined/", "tag": [], "and": [], "object_size_greater_than": None, "object_size_less_than": None}
+    ]
+    assert changed(LIFECYCLE, lambda item: first_rule(item).update(filter=written)) == []
+
+
+@pytest.mark.parametrize(("prefix", "found"), [("declined/", []), ("unrelated/", NOT_DELETED)])
+def test_a_rules_own_older_prefix_is_read_too(prefix, found):
+    def older(item):
+        first_rule(item).pop("filter", None)
+        first_rule(item)["prefix"] = prefix
+
+    assert changed(LIFECYCLE, older) == found

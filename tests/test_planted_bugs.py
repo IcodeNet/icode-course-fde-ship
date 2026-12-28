@@ -2266,14 +2266,14 @@ PLANTED = [
     (
         "71",
         "a missing date guessed from words that hold none",
-        "        and not (item.quote and item.quote in text and any(form in item.quote for form in written(item.date)))\n",
-        "        and not (item.quote and item.quote in text)\n",
+        " and holds(item.quote, item.date))",
+        ")",
     ),
     (
         "71",
         "a date with no quote accepted",
-        "        if item.date is not None\n",
-        "        if item.date is not None and item.quote\n",
+        "if item.date is not None and not (item.quote and",
+        "if item.date is not None and item.quote and not (item.quote and",
     ),
     (
         "71",
@@ -2302,7 +2302,7 @@ PLANTED = [
     (
         "72",
         "a cloud token for every job passes",
-        '    if (workflow.get("permissions") or {}).get("id-token") == "write":\n',
+        '    if can_ask_for_token(workflow.get("permissions")):\n',
         "    if False:\n",
     ),
     (
@@ -2466,6 +2466,78 @@ PLANTED = [
         "seconds over the target dropped from the time",
         ', (seconds, "second"))',
         ")",
+    ),
+    (
+        "71",
+        "a date found inside a longer one",
+        "holds(item.quote, item.date))",
+        "any(form in item.quote for form in written(item.date)))",
+    ),
+    (
+        "71",
+        "a blank name accepted",
+        '        if not name.strip():\n            raise ValueError("a party\'s name is blank")\n',
+        "",
+    ),
+    (
+        "71",
+        "two key dates with the same label accepted",
+        '        if len(labels) != len(set(labels)):\n            raise ValueError("two key dates have the same what")\n',
+        "",
+    ),
+    (
+        "72",
+        "write-all read as no cloud token",
+        '    if permissions == "write-all":\n        return True\n',
+        "",
+    ),
+    (
+        "75",
+        "a database that does not say it is private passes",
+        "            elif public is not False:",
+        "            elif False:",
+    ),
+    (
+        "75",
+        "a database known only after apply reported as unsaid",
+        '            elif unknown(plan, address).get("publicly_accessible"):',
+        "            elif False:",
+    ),
+    (
+        "75",
+        "a 30-day rule for other documents counts",
+        "                and covers_declined(rule)\n",
+        "",
+    ),
+    (
+        "75",
+        "a rule filtered by tag counts as covering the declined documents",
+        '        if set(settings) - {"prefix"}:\n            return False\n',
+        "",
+    ),
+    (
+        "76",
+        "a budget with only forecast alerts passes",
+        '        if not any(kind == "actual" for kind, _ in alerts):',
+        "        if False:",
+    ),
+    (
+        "77",
+        "a field joined to its flag read as no input",
+        '            flag, joined, value = word.partition("=")\n            if not (joined and flag in FIELD_FLAGS):\n                continue\n',
+        "            continue\n",
+    ),
+    (
+        "75",
+        "a filter's empty settings read as a filter by tag or size",
+        '        settings = {key: value for key, value in (block or {}).items() if value not in (None, "", [], {})}',
+        "        settings = dict(block or {})",
+    ),
+    (
+        "75",
+        "a rule's own older prefix ignored",
+        '    prefixes = [rule.get("prefix") or ""]',
+        '    prefixes = [""]',
     ),
 ]
 

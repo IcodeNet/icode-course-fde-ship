@@ -87,3 +87,20 @@ def test_a_budget_with_no_forecast_alert_is_refused():
 
 def test_a_budget_with_no_estimate_is_named():
     assert budget_problems(aws(), {}) == ["aws_budgets_budget.intake has no estimate; price it with step 6.1."]
+
+
+def test_a_budget_with_only_forecast_alerts_has_no_alert_on_actual_spend():
+    plan = load("plan.json")
+    for item in plan["resource_changes"]:
+        after = item["change"]["after"] or {}
+        if "notification" not in after:
+            continue
+        after["notification"] = [
+            note
+            for note in after["notification"]
+            if (note.get("notification_type") or note.get("threshold_type")) not in ("ACTUAL", "Actual")
+        ]
+    assert budget_problems(plan, ESTIMATES) == [
+        "aws_budgets_budget.intake has no alert on actual spend.",
+        "azurerm_consumption_budget_resource_group.model has no alert on actual spend.",
+    ]

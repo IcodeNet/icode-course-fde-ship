@@ -4,6 +4,8 @@ network."""
 import json
 from datetime import date
 
+import pytest
+
 from main import DECISION, Extraction, KeyDate, Party, extract, grounding_problems, intake_form, load
 
 ENQUIRIES = load()["enquiries"]
@@ -140,3 +142,49 @@ def test_a_reply_that_does_not_fit_the_form_goes_to_a_person():
 def test_a_missing_date_is_shown_as_missing():
     form, problems = extract(ENQUIRIES[3])
     assert problems == [] and form["missing"] == ["dismissal"] and form["key dates"] == {}
+
+
+# Edge cases the recorded replies never reach: a blank name, a repeated label, a date inside a longer one.
+
+
+def first_enquiry(change):
+    reply = json.loads(ENQUIRIES[0]["reply"])
+    change(reply)
+    return {**ENQUIRIES[0], "reply": json.dumps(reply)}
+
+
+def does_not_fit(enquiry):
+    return (None, [f"The model's reply for {enquiry['id']} does not fit the form; send it to a person."])
+
+
+@pytest.mark.parametrize("name", ["", " ", "\n", " \t\n "])
+def test_a_party_with_a_blank_name_does_not_fit_the_form(name):
+    enquiry = first_enquiry(lambda reply: reply["parties"].append({"name": name, "role": "other"}))
+    assert extract(enquiry) == does_not_fit(enquiry)
+
+
+def test_a_name_that_is_not_blank_is_kept_exactly_as_written():
+    assert Party(name=" Daniel Okoro\n", role="other").name == " Daniel Okoro\n"
+
+
+def test_two_key_dates_with_the_same_label_do_not_fit_the_form():
+    def repeat(reply):
+        reply["key_dates"][1]["what"] = reply["key_dates"][0]["what"]
+
+    enquiry = first_enquiry(repeat)
+    assert extract(enquiry) == does_not_fit(enquiry)
+
+
+def test_a_date_inside_a_longer_one_does_not_back_it():
+    def guess(reply):
+        reply["key_dates"][0]["date"] = "2027-02-02"
+
+    assert extract(first_enquiry(guess)) == (
+        None,
+        ["The date for reply to the landlord is not in the enquiry's own words; leave it missing rather than guess."],
+    )
+    late = extraction(parties=(), dates=[("lease ends", date(2027, 3, 1), "on 31 March 2027")])
+    assert grounding_problems("The lease ends on 31 March 2027.", late) != []
+    for quote in ("on 2027-02-123", "by 112/02/2027"):
+        found = extraction(parties=(), dates=[("reply", date(2027, 2, 12), quote)])
+        assert grounding_problems(f"Reply {quote}.", found) != [], quote
