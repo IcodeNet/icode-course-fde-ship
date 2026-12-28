@@ -26,7 +26,7 @@ Both are "defined by the organization": they are the firm's decision about what 
 - **the data lost.** From the restore point to the failure, 5 minutes.
 - **the rows.** Each table counted in the backup and in the restore. A table missing from the restore is a loss, even when every other count matches: the pilot's restore lost `audit_entries`, Module 4's audit log.
 
-Every time carries its time zone (UTC here), and one without is refused, as in step 5.5: a time read in the computer's own zone can be an hour out in summer.
+Every time carries its time zone (UTC here, Coordinated Universal Time), and one without is refused, as in step 5.5: a time read in the computer's own zone can be an hour out in summer.
 
 **The handover.** `handover.json` lists everything the firm takes over: its AWS account, its Azure subscription, its GitHub organisation, its key and its secret, and the two budgets whose alerts step 6.2 sends. Each has an owner, and each owner must be someone at the firm (an address that ends with `@acme-law.example`, compared whole, in any case): an account the engineer still owns is an account the firm cannot close, pay for or recover without them. Then every entry of step 6.4's runbook must have been run by someone at the firm (`tried`): a run by the engineer, however recent, shows only that the engineer can do it. The pilot's proposed handover leaves the GitHub organisation and the model's secret with the engineer, and lists two entries the firm has never run.
 
