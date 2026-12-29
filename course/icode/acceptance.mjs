@@ -131,6 +131,11 @@ function assertStarterFailed(result, label) {
   assert.equal(result.exitCode, 1, `${label}: pytest must exit with 1 (tests failed), not ${result.exitCode}:\n${result.output.slice(-3000)}`);
 }
 
+// A passing run must end with status "passed": its tests ran and all passed.
+function assertTestsPassed(result, label) {
+  assert.equal(result.status, "passed", `${label} must pass its tests:\n${result.output.slice(-3000)}`);
+}
+
 async function learnerJourney(root) {
   const id = steps[0].id;
   const entry = (await labConfig(root, id)).entry;
@@ -141,12 +146,12 @@ async function learnerJourney(root) {
   assertStarterFailed(await testLab(root, id, { signal: stop.signal }), "fresh playground");
   const solution = await readProjectFile(root, id, entry, "solution");
   await writeProjectFile(root, id, entry, solution);
-  assert.equal((await testLab(root, id, { signal: stop.signal })).status, "passed", "learner edit must pass its tests");
+  assertTestsPassed(await testLab(root, id, { signal: stop.signal }), "learner edit");
   const reset = await replaceWorkspace(root, id);
   assert.equal(await readProjectFile(root, id, entry), starter, "reset must restore the starter");
   assertStarterFailed(await testLab(root, id, { signal: stop.signal }), "reset playground");
   await replaceWorkspace(root, id, { backup: reset.backup.split(/[\\/]/).at(-1) });
-  assert.equal((await testLab(root, id, { signal: stop.signal })).status, "passed", "restoring the backup must bring back learner work that passes its tests");
+  assertTestsPassed(await testLab(root, id, { signal: stop.signal }), "restored backup");
   await updateProgress(root, id, true);
   assert.ok((await readProgress(root)).completed.includes(id), "progress must persist");
   // With one step there is nothing to switch to; with more, the playground persists across a switch.
