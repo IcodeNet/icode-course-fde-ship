@@ -243,7 +243,7 @@ Terraform itself is not installed by `npm run setup`: the tests read recorded pl
 
 ## To check before the module that needs it is written
 
-- Not settled by the course: whether a given model is offered as a `Standard` deployment in `uksouth`. On 28 Dec 2026 the [model table](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/concepts/models) fetched did not settle it for the capstone's model, so step 7.6 asks for the firm's recorded check before apply, and its plan's model is the one step 5.2 uses.
+- Not settled by the course: whether a given model is offered as a `Standard` deployment in `uksouth`. On 28 Dec 2026 the [model table](https://learn.microsoft.com/en-us/azure/ai-foundry/foundry-models/concepts/models-sold-directly-by-azure) fetched did not settle it for the capstone's model, so step 7.6 asks for the firm's recorded check before apply, and its plan's model is the one step 5.2 uses.
 - Module 6's prices are invented on purpose; step 6.1 links each cloud's pricing page and says so.
 
 ## Departures from plans/fde-track.md
