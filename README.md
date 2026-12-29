@@ -138,7 +138,7 @@ From `course/`:
 | `npm start` | Starts the workshop |
 | `npm run validate` | Checks the course structure and the check questions |
 | `npm run typecheck` | mypy in strict mode on each solution's code, then `ruff check` and `ruff format --check` |
-| `npm test` | Checks that every starter fails, every solution passes, and the learner journey works |
+| `npm test` | Checks that every starter fails, every solution passes, and the learner journey works. Each step runs within its own time limit, the one a learner gets: 15 seconds, or the `testTimeoutSeconds` in its `lab.json` |
 | `npm run test:tools` | Unit tests for the course's runner scripts, then the repository's own tests |
 | `npm run test:browser` | The learner journey in the real workshop, in a headless browser (`npx playwright install chromium` once first) |
 | `npm run certificate -- --name "Your name"` | Issues a certificate once every coding task passes |
