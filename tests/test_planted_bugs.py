@@ -2319,6 +2319,12 @@ PLANTED = [
     ),
     (
         "72",
+        "upstream keeps no record of the jobs it has seen, so it goes round a loop",
+        "            if name not in found and name != job:",
+        "            if name != job:",
+    ),
+    (
+        "72",
         "a stage's tag accepted as a digest",
         "            if not DIGEST.search(image):",
         '            if "@" not in image:',
@@ -2394,6 +2400,12 @@ PLANTED = [
         "an extra host in the allow-list passes",
         "            extra = [target for target in found if target not in ALLOW]",
         "            extra: list[str] = []",
+    ),
+    (
+        "75",
+        "a rule whose older prefix and filter prefix disagree counts when either starts with declined/",
+        "    return bool(named) and all(prefix.startswith(DECLINED) for prefix in named)",
+        "    return bool(named) and any(prefix.startswith(DECLINED) for prefix in named)",
     ),
     (
         "75",
