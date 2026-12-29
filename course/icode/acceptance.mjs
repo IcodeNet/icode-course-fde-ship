@@ -124,6 +124,13 @@ for (const step of steps) {
 // Learner journey on the first step: starter fails, an edit passes, reset and restore behave, progress persists.
 await learnerJourney(scratch);
 
+// A starter run must end with its tests failing: status "failed" and pytest's exit code 1. A run stopped at its time
+// limit has status "timeout"; one killed by a signal from outside reports "failed" with exit code null.
+function assertStarterFailed(result, label) {
+  assert.equal(result.status, "failed", `${label} must fail its tests, not run out of time or stop early:\n${result.output.slice(-3000)}`);
+  assert.equal(result.exitCode, 1, `${label}: pytest must exit with 1 (tests failed), not ${result.exitCode}:\n${result.output.slice(-3000)}`);
+}
+
 async function learnerJourney(root) {
   const id = steps[0].id;
   const entry = (await labConfig(root, id)).entry;
@@ -131,13 +138,13 @@ async function learnerJourney(root) {
   await replaceWorkspace(root, id); // start from the authored starter
   const starter = await readProjectFile(root, id, entry);
   assert.equal(starter, await readProjectFile(root, id, entry, "problem"), "playground must start as the authored starter");
-  assert.equal((await testLab(root, id, { signal: stop.signal })).status, "failed", "fresh playground must fail its tests (not run out of time or stop early)");
+  assertStarterFailed(await testLab(root, id, { signal: stop.signal }), "fresh playground");
   const solution = await readProjectFile(root, id, entry, "solution");
   await writeProjectFile(root, id, entry, solution);
   assert.equal((await testLab(root, id, { signal: stop.signal })).status, "passed", "learner edit must pass its tests");
   const reset = await replaceWorkspace(root, id);
   assert.equal(await readProjectFile(root, id, entry), starter, "reset must restore the starter");
-  assert.equal((await testLab(root, id, { signal: stop.signal })).status, "failed", "reset playground must fail its tests again (not run out of time or stop early)");
+  assertStarterFailed(await testLab(root, id, { signal: stop.signal }), "reset playground");
   await replaceWorkspace(root, id, { backup: reset.backup.split(/[\\/]/).at(-1) });
   assert.equal((await testLab(root, id, { signal: stop.signal })).status, "passed", "restoring the backup must bring back learner work that passes its tests");
   await updateProgress(root, id, true);
