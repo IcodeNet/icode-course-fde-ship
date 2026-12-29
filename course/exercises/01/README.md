@@ -55,13 +55,13 @@ How they differ:
 | Course | What it adds | Status |
 |---|---|---|
 | 1. [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python) | Projects, checks, validation, tests, calls to other systems and a service | Written |
-| 2. [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models) | Calling hosted models safely, tested on recorded replies | Being written |
-| 3. [MCP servers and agent skills for customer systems](https://github.com/IcodeNet/icode-course-fde-agents) | Giving agents safe access to a customer's systems | Being written |
-| 4. [Retrieval in the enterprise](https://github.com/IcodeNet/icode-course-fde-retrieval) | Finding the right passage in a customer's own documents | Being written |
-| 5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) | Proving the system works before release, and watching it after | Being written |
-| 6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) | Moving and preparing a customer's data for AI | Being written |
+| 2. [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models) | Calling hosted models safely, tested on recorded replies | Written |
+| 3. [MCP servers and agent skills for customer systems](https://github.com/IcodeNet/icode-course-fde-agents) | Giving agents safe access to a customer's systems | Written |
+| 4. [Retrieval in the enterprise](https://github.com/IcodeNet/icode-course-fde-retrieval) | Finding the right passage in a customer's own documents | Written |
+| 5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) | Proving the system works before release, and watching it after | Written |
+| 6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) | Moving and preparing a customer's data for AI | Modules 0 to 6 written; [its plan](https://github.com/IcodeNet/icode-course-fde-data/blob/main/docs/course-plan.md) describes Modules 7 and 8 |
 | **7. Ship it in the customer's environment (this course)** | Containers, deployment, security and handover where the customer runs things | Written |
-| 8. [The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone) | A whole engagement, from first meeting to handover | Being written |
+| 8. [The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone) | A whole engagement, from first meeting to handover | Written |
 
 [Course 6, Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) comes before this course and moves a customer's data into its AI systems; this course runs those systems where the customer runs things. [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) watches a system in production; this course deploys the service it watches. After this course, [course 8, The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone) runs a whole engagement, and hands over what this course teaches you to deploy. [Azure AI Search for Apps and Agents](https://github.com/IcodeNet/senior-ai-engineer-labs) teaches cloud design on Azure in more depth.
 
