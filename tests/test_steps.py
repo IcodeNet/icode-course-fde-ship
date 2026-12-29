@@ -50,7 +50,7 @@ def test_each_module_owns_its_block_of_ids_and_ends_with_its_recap():
     for number, module in enumerate(course()["modules"]):
         steps = [step for exercise in module["exercises"] for step in exercise["steps"]]
         assert module["title"].startswith(f"Module {number} · ")
-        # Only written modules are listed; the plan, the README and step 0.1 name the ones coming soon.
+        # Only written modules are listed; a module not yet written is described in the course plan.
         title = module["title"].lower()
         assert steps and "planned" not in title and "coming soon" not in title, module["title"]
         assert all(step[0] == str(number) for step in steps), module["title"]
@@ -228,13 +228,14 @@ def test_every_given_json_file_says_it_is_invented(step):
         assert about.startswith("Invented"), f"{step}: {path.name} has no _about note that says it is invented"
 
 
-def test_no_text_names_a_course_or_module_planned():
-    # The wording rule in AGENTS.md: a Status cell says "Coming soon", never "planned". AGENTS.md itself states the
-    # rule, so it is the one file that may hold the word.
+def test_no_text_names_a_course_or_module_planned_or_coming_soon():
+    # The wording rule in AGENTS.md: never "planned" or "coming soon"; link the course, module or step instead.
+    # AGENTS.md itself states the rule, so it is the one file that may hold the words.
     for path in text_files():
         if path.name in {"AGENTS.md", "test_steps.py"}:
             continue
-        assert not re.search(r"\bplanned\b", path.read_text(encoding="utf-8"), re.IGNORECASE), path.relative_to(ROOT)
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"\b(planned|coming soon)\b", text, re.IGNORECASE), path.relative_to(ROOT)
 
 
 def test_the_offline_guard_refuses_a_connection_to_another_computer():

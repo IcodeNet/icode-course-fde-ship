@@ -40,7 +40,7 @@ def test_every_stage_is_pinned_by_a_whole_digest():
     assert image_problems(f"FROM python:3.12@{PIN.upper().replace('SHA256', 'sha256')}\nUSER 1\n") != []
 
 
-@pytest.mark.parametrize("user", ["0", "root", "0:0", "intake", ""])
+@pytest.mark.parametrize("user", ["0", "root", "0:0", "0:10001", "intake", ""])
 def test_the_final_stage_needs_a_numbered_user_that_is_not_root(user):
     text = f"FROM python@{PIN}\n" + (f"USER {user}\n" if user else "")
     assert image_problems(text) == [ROOT]
@@ -125,3 +125,8 @@ def test_write_all_on_a_job_that_does_not_deploy_gives_it_a_cloud_token():
 def test_other_permissions_give_no_cloud_token(permissions):
     assert not can_ask_for_token(permissions)
     assert pipeline_problems({"permissions": permissions, "jobs": {}}) == []
+
+
+def test_a_loop_of_needs_that_does_not_pass_through_the_job_ends():
+    jobs = {"deploy": job(["b"]), "b": job(["c"]), "c": job(["b"])}
+    assert upstream(jobs, "deploy") == {"b", "c"}

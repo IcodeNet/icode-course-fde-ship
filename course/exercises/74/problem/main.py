@@ -66,8 +66,8 @@ def record(log: list[dict[str, Any]], entry: dict[str, Any]) -> dict[str, Any]:
 def log_problems(events: list[dict[str, Any]], log: list[dict[str, Any]]) -> list[str]:
     """Why the day's log does not prove what happened. First, when the chain breaks (broken_at): "The audit log's
     chain breaks at entry <n>; someone has changed it." Then each entry that the events call for (entries_for, in the
-    events' order) with no entry in the log holding the same "at", "who", "action" and "enquiry": "<who>'s <action> of
-    <enquiry> at <at> is not in the audit log." """
+    events' order) with no entry in the log holding the same "at", "who", "action" and "enquiry": "The <action> of
+    <enquiry> by the person with object id <who> at <at> is not in the audit log." """
     raise NotImplementedError("Not implemented: log_problems")
 
 

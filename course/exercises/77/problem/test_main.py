@@ -129,3 +129,20 @@ def test_a_joined_flag_with_no_key_gives_no_input():
 
 def test_a_flag_that_only_starts_like_a_field_flag_gives_no_input():
     assert fields(["--fields=digest=x", "-fx=1"]) == []
+
+
+def test_a_field_flag_with_nothing_after_it_gives_no_input():
+    try:
+        found = (fields(["-f"]), fields(["-f", "environment=staging", "--field"]))
+    except IndexError:
+        found = None
+    assert found == ([], ["environment"])
+
+
+def test_an_optional_input_may_be_left_out():
+    workflows = {"x.yml": {"environment": True, "reason": False}}
+    assert out_of_step(runbook("gh workflow run x.yml -f environment=staging"), workflows) == []
+
+
+def test_another_flag_with_a_key_and_value_is_not_an_input():
+    assert fields(["--ref", "a=b", "-r", "c=d"]) == []
