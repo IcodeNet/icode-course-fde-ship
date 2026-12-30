@@ -80,7 +80,7 @@ explanation: >-
 ## Further reading
 
 - [Terraform's JSON output format](https://developer.hashicorp.com/terraform/internals/json-format), and [installing Terraform](https://developer.hashicorp.com/terraform/install)
-- [Azure regions](https://learn.microsoft.com/en-us/azure/reliability/regions-list), [region pairs](https://learn.microsoft.com/en-us/azure/reliability/regions-paired) and [Azure OpenAI deployment types](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/deployment-types)
+- [Azure regions](https://learn.microsoft.com/en-us/azure/reliability/regions-list), [region pairs](https://learn.microsoft.com/en-us/azure/reliability/regions-paired) and [Azure OpenAI deployment types](https://learn.microsoft.com/en-us/azure/ai-foundry/foundry-models/concepts/deployment-types)
 - [AWS's global services](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/global-services.html) and [the AWS provider's enhanced region support](https://hashicorp.github.io/terraform-provider-aws/enhanced-region-support)
 - [Controlling access from VPC endpoints with bucket policies](https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html) and [Network Firewall's domain lists](https://docs.aws.amazon.com/network-firewall/latest/APIReference/API_RulesSourceList.html)
 - [AWS KMS keys](https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html) and [ICO: storage limitation](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/data-protection-principles/a-guide-to-the-data-protection-principles/storage-limitation/)

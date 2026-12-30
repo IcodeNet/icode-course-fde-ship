@@ -100,7 +100,7 @@ explanation: >-
 
 - [The law firm client intake assistant](https://github.com/IcodeNet/icode-law-intake-assistant), the portfolio project this capstone starts
 - [Course 2, Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models), for the model calls behind step 7.2, and [course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals), for measuring them
-- [Microsoft's model table](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/concepts/models), where step 7.6's recorded check is made
+- [Microsoft's model table](https://learn.microsoft.com/en-us/azure/ai-foundry/foundry-models/concepts/models-sold-directly-by-azure), where step 7.6's recorded check is made
 - [Course 8, The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone), which runs a whole engagement around a service like this one
 
 **Next:** [course 8, The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone), the last course of the forward deployed AI engineer track, runs a whole engagement from the first meeting to the handover pack.
