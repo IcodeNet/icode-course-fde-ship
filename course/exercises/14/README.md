@@ -8,7 +8,7 @@ Step 1.2 made the service refuse to start with bad settings. Once it has started
 
 ## Theory
 
-**Two probes, two questions.** A **probe** is a request the platform makes to the container on a schedule ([Azure Container Apps' health probes](https://learn.microsoft.com/en-us/azure/container-apps/health-probes) and [Kubernetes' probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/) work the same way). Kubernetes and Azure Container Apps ask both questions with probes of these two kinds. ECS splits them: a container health check, a command it runs inside the container, plays the liveness role, and the load balancer's health check of its target group, an HTTP request to a path you choose, plays the readiness role.
+**Two probes, two questions.** A **probe** is a request the platform makes to the container on a schedule ([Azure Container Apps' health probes](https://learn.microsoft.com/en-us/azure/container-apps/health-probes) and [Kubernetes' probes](https://kubernetes.io/docs/concepts/workloads/pods/probes/) work the same way). Kubernetes and Azure Container Apps ask both questions with probes of these two kinds. ECS splits them: a container health check, a command it runs inside the container, plays the liveness role, and the load balancer's health check of its target group, an HTTP request to a path you choose, plays the readiness role.
 
 | Probe | The question | When it fails, the platform | So it checks |
 |---|---|---|---|
